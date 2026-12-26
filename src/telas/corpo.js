@@ -32,7 +32,7 @@ export function telaCorpo() {
 function fotos() {
   const l = D.fotos.filter(f => f.pose === fc.pose), op = l.map(f => [f.id, curto(f.data)]), a = l.find(f => f.id === fc.a) || l[0], b = l.find(f => f.id === fc.b) || l[l.length - 1];
   const q = (f, k) => f ? `<figure class="foto">${seletor('foto-' + k, k === 'a' ? 'Antes' : 'Depois', op, f.id, `data-fc="${k}"`)}<img data-foto="${esc(f.id)}" alt="Foto de ${fc.pose.toLowerCase()} em ${curto(f.data)}"><button class="link" data-acao="foto-excluir" data-id="${esc(f.id)}">Excluir</button></figure>` : '';
-  return `<section class="card"><h3>Fotos de evolução</h3><p class="mut">Ficam só neste aparelho; nunca vão para a planilha.</p>${seletor('foto-pose', 'Posição', POSES, fc.pose, 'data-fc="pose"')}
+  return `<section class="card"><h3>Fotos de evolução</h3><p class="mut">Ficam só neste aparelho.</p>${seletor('foto-pose', 'Posição', POSES, fc.pose, 'data-fc="pose"')}
     ${l.length ? `<div class="lado">${q(a, 'a')}${l.length > 1 ? q(b, 'b') : ''}</div>` : vazio('info', 'Nenhuma foto nesta posição', 'Use sempre a mesma luz e distância.')}
     <label class="bt" tabindex="0">Adicionar foto<input type="file" accept="image/*" id="foto-nova" class="so-leitor"></label></section>`;
 }

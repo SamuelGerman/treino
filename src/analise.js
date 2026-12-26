@@ -142,25 +142,50 @@ export function lerCsv(t) {
 }
 const dataBr = s => { const m = /^(\d\d)\/(\d\d)\/(\d{4})/.exec(s); return m ? `${m[3]}-${m[2]}-${m[1]}` : /^\d{4}-\d\d-\d\d/.test(s) ? s.slice(0, 10) : ''; };
 const n0 = v => num(v) || 0;
-// Abas DB_* da planilha baixadas em CSV. Devolve { coleção: itens }.
+// Aba PLANOS: agenda da semana e um bloco por ficha. O título do bloco vem em maiúsculas; vale o nome que está na agenda.
+function lerPlanos(ls) {
+  const i = ls.findIndex(l => l[0] === 'Dia'), agenda = ls.slice(i + 1, i + 8).map(l => ({ musculacao: l[1].trim() || 'Descanso', cardio: (l[2] || '').trim() || '-', obs: (l[3] || '').trim() })), planos = [];
+  if (i < 0 || agenda.length < 7) return {};
+  ls.forEach((l, j) => {
+    if (l[0] === '#') { const t = ls[j - 1][0].split('·')[0].trim(); planos.push({ nome: (agenda.find(a => a.musculacao.toLowerCase() === t.toLowerCase()) || {}).musculacao || t.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()), itens: [] }); }
+    else if (planos.length && /^\d+$/.test(l[0]) && (l[1] || '').trim()) { const [series, repsMin, repsMax, rirMin, rirMax, descanso, incr] = l.slice(2).map(n0); planos[planos.length - 1].itens.push({ nome: l[1].trim(), series, repsMin, repsMax, rirMin, rirMax, descanso, incr }); }
+  });
+  return { planos: planos.filter(p => p.itens.length), agenda };
+}
+// Ficha de mesmo nome é atualizada e a anterior vira uma versão
+export const unirFichas = (atuais, novas) => novas.reduce((r, n) => {
+  const a = r.find(x => x.nome.toLowerCase() === n.nome.toLowerCase());
+  if (!a) return r.concat({ id: 'ficha:' + n.nome, nome: n.nome, itens: n.itens, inicio: '', semanas: 8, versoes: [] });
+  return JSON.stringify(a.itens) === JSON.stringify(n.itens) ? r : r.map(x => x === a ? { ...a, itens: n.itens, versoes: a.versoes.concat({ quando: Date.now(), itens: a.itens }).slice(-20) } : x);
+}, atuais);
+// Abas DB_* e PLANOS da planilha baixadas em CSV. Devolve { coleção: itens }.
 export function daPlanilha(texto) {
-  const [cab, ...ls] = lerCsv(texto), lin = ls.map(l => Object.fromEntries(cab.map((c, i) => [c.trim(), l[i] ?? '']))).filter(l => !/^false|falso$/i.test(l.vigente || ''));
+  const [cab, ...ls] = lerCsv(texto); if (ls.some(l => l[0] === 'AGENDA SEMANAL')) return lerPlanos(ls);
+  const lin = ls.map(l => Object.fromEntries(cab.map((c, i) => [c.trim(), l[i] ?? '']))).filter(l => !/^false|falso$/i.test(l.vigente || ''));
   if (cab.includes('set_id')) {
     const s = {};
-    lin.forEach(l => { const data = dataBr(l.data); if (!data) return; const x = s[l.session_id] ||= { id: l.session_id, data, plano: l.plano, series: 0, vol: 0, sets: [] }; x.series++; x.vol += n0(l.kg) * n0(l.reps); x.sets.push({ exId: l.exercise_id, nome: l.exercicio, n: n0(l.serie_n), kg: n0(l.kg), reps: n0(l.reps), rir: n0(l.rir) }); });
+    lin.sort((a, b) => n0(a.ordem) - n0(b.ordem) || n0(a.serie_n) - n0(b.serie_n)).forEach(l => { const data = dataBr(l.data); if (!data) return; const x = s[l.session_id] ||= { id: l.session_id, data, plano: l.plano, series: 0, vol: 0, sets: [] }; x.series++; x.vol += n0(l.kg) * n0(l.reps); x.sets.push({ exId: l.exercise_id, nome: l.exercicio, n: n0(l.serie_n), kg: n0(l.kg), reps: n0(l.reps), rir: n0(l.rir), ...(l.pr ? { pr: /^(true|verdadeiro)$/i.test(l.pr) } : {}), ...(l.execucao && l.execucao !== 'Boa' ? { exec: l.execucao } : {}) }); });
     return { sessoes: Object.values(s) };
   }
   if (cab.includes('cardio_id')) return { cardio: lin.map(l => ({ id: l.cardio_id, data: dataBr(l.data), tipo: l.tipo, equip: l.equipamento, duracao: n0(l.duracao_min), distancia: n0(l.distancia_km), fcMedia: n0(l.fc_media), fcMax: n0(l.fc_max), rpe: n0(l.rpe), kcal: n0(l.calorias), obs: l.observacao })).filter(x => x.data) };
-  if (cab.includes('medida_id')) return { medidas: lin.map(l => ({ id: dataBr(l.data), data: dataBr(l.data), peso: n0(l.peso_kg), gordura: n0(l.gordura_pct), peito: n0(l.peito_cm), cintura: n0(l.cintura_cm), quadril: n0(l.quadril_cm), bracoD: n0(l.braco_d_cm), bracoE: n0(l.braco_e_cm), coxaD: n0(l.coxa_d_cm), coxaE: n0(l.coxa_e_cm), panturrilha: n0(l.panturrilha_cm), fcRepouso: n0(l.fc_repouso) })).filter(x => x.data) };
-  if (cab.includes('session_id')) return { sessoes: lin.map(l => ({ id: l.session_id, data: dataBr(l.data), plano: l.plano, series: n0(l.series_concluidas), vol: n0(l.volume_kg), min: n0(l.duracao_min) })).filter(x => x.data) };
+  if (cab.includes('medida_id')) return { medidas: lin.map(l => ({ id: dataBr(l.data), data: dataBr(l.data), peso: n0(l.peso_kg), gordura: n0(l.gordura_pct), peito: n0(l.peito_cm), cintura: n0(l.cintura_cm), quadril: n0(l.quadril_cm), bracoD: n0(l.braco_d_cm), bracoE: n0(l.braco_e_cm), coxaD: n0(l.coxa_d_cm), coxaE: n0(l.coxa_e_cm), panturrilha: n0(l.panturrilha_cm), fcRepouso: n0(l.fc_repouso), obs: l.observacao })).filter(x => x.data) };
+  if (cab.includes('session_id')) return { sessoes: lin.map(l => ({ id: l.session_id, data: dataBr(l.data), plano: l.plano, series: n0(l.series_concluidas), vol: n0(l.volume_kg), min: n0(l.duracao_min), obs: l.observacao })).filter(x => x.data) };
   return {};
 }
 const vazio = v => !v || (Array.isArray(v) && !v.length);
-// Une sem duplicar: mesmo id, ou mesmo cardio (data, tipo e duração)
+// Séries da mesma sessão vindas dos dois lados: completa as iguais e mantém as que só existem em um
+function unirSets(a, b) {
+  const igual = (x, y) => x.exId === y.exId && x.n === y.n, sets = b.map(y => ({ ...a.find(x => igual(x, y)), ...y })).concat(a.filter(x => !b.some(y => igual(x, y))));
+  return { sets, series: sets.length, vol: sets.reduce((t, x) => t + x.kg * x.reps, 0) };
+}
+// Une sem duplicar: mesmo id, ou mesmo cardio (data, tipo e duração). Cada registro atual casa com um novo só.
 export function unir(col, atuais, novos) {
-  const r = atuais.map(x => ({ ...x }));
+  const r = atuais.map(x => ({ ...x })), casados = new Set();
   novos.forEach(n => {
-    const i = r.findIndex(x => x.id === n.id || (col === 'cardio' && x.data === n.data && x.tipo === n.tipo && x.duracao === n.duracao));
+    let i = r.findIndex(x => x.id === n.id);
+    if (i < 0 && col === 'cardio') i = r.findIndex((x, j) => j < atuais.length && !casados.has(j) && !novos.some(y => y.id === x.id) && x.data === n.data && x.tipo === n.tipo && x.duracao === n.duracao);
+    casados.add(i);
+    if (i >= 0 && col === 'sessoes' && (n.sets || []).length && (r[i].sets || []).length) Object.assign(r[i], unirSets(r[i].sets, n.sets));
     if (i < 0) r.push(n); else if (col !== 'ajustes') Object.entries(n).forEach(([k, v]) => { if (!vazio(v) && vazio(r[i][k])) r[i][k] = v; });
   });
   return r.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));

@@ -1,6 +1,8 @@
 // Fazer outro exercício hoje. Antes da primeira série, e se ele existe no catálogo, a planilha troca o exercício.
 // Senão as séries ficam só no aparelho: a planilha não aceita trocar com séries registradas nem nomes fora do catálogo.
-import { S, cron, salvarCron, enfileirar } from '../estado.js';
+// Sem planilha, a troca é sempre um exercício normal da sessão (trocarLocal).
+import { S, cron, salvar, salvarCron, enfileirar } from '../estado.js';
+import { trocarLocal, idDe } from '../local.js';
 import { D } from '../dados.js';
 import { esc, seletor, entrada, toast } from '../ui.js';
 import { infoEx, substitutos } from '../catalogo.js';
@@ -24,6 +26,10 @@ export function trocar(ex) {
   const nome = t.outro.trim() || t.nome; if (!nome) return toast('Escolha ou digite o exercício.');
   const i = infoEx('', nome), n = Math.max(1, alvoSeries(ex) - feitasHoje(ex)), c = cron(); c.subs ||= {};
   const s = { de: { exId: ex.exId, nome: ex.nome }, motivo: t.motivo, grupo: (i && i.grupo) || grupo(ex) };
+  if (!S.cfg) {
+    if (idDe(nome) === ex.exId) return toast('Este já é o exercício.');
+    const o = trocarLocal(ex, nome, n); c.subs[o] = s; salvarCron(); salvar(); t.nome = t.outro = ''; toast('Hoje: ' + nome); return o;
+  }
   if ((S.estado.catalogo || []).includes(nome) && !ex.sets.some(x => x.ok || x.editando)) {
     c.subs[ex.ordem] = s; salvarCron(); enfileirar('trocar', { action: 'trocar', sid: S.estado.sessaoId, ordem: ex.ordem, nome });
   } else {

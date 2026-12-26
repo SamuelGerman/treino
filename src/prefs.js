@@ -1,7 +1,7 @@
 import { ls } from './estado.js';
 
 export const prefs = { tema: 'escuro', cor: 'limao', densidade: 'normal', unidade: 'kg', som: true, vibrar: true, notificar: false, avisar: false, descanso: '', lembrete: '18:00', ...ls.get('prefs', {}) };
-export const perfil = { nome: '', altura: '', objetivo: '', fcMax: '', metaPeso: '', metaCintura: '', kcal: '', prot: 170, agua: 2500, corrida: 5, avatar: 'limao', estrategia: 'dupla', porEx: {}, deloadAte: '', programa: null, ...ls.get('perfil', {}) };
+export const perfil = { nome: '', altura: '', objetivo: '', fcMax: '', metaSessoes: 4, metaCardio: 150, agenda: null, metaPeso: '', metaCintura: '', kcal: '', prot: 170, agua: 2500, corrida: 5, avatar: 'limao', estrategia: 'dupla', porEx: {}, deloadAte: '', programa: null, ...ls.get('perfil', {}) };
 export const salvarPrefs = () => { ls.set('prefs', prefs); aplicarTema(); };
 export const salvarPerfil = () => ls.set('perfil', perfil);
 export function aplicarTema() {

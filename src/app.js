@@ -20,6 +20,7 @@ import { versaoCurta } from './coach.js';
 import { fc, carregarFotos, novaFoto, acoes as acCorpo } from './telas/corpo.js';
 import { acoes as acSaude } from './telas/saude.js';
 import { importar, acoes as acAjustes } from './telas/ajustes.js';
+import { responder, estadoLocal, mudarAgenda } from './local.js';
 import { editarPlano, adicionarEx, acoes as acPlano } from './telas/planejador.js';
 
 // séries de um exercício trocado ficam no cron, não no estado da planilha
@@ -29,7 +30,7 @@ const abertos = {};
 let aba = 'inicio', sidFoco = null;
 
 function render() {
-  if (!S.cfg) aba = 'perfil';
+  if (!S.cfg) { S.estado = estadoLocal(); ui.sync(); }
   document.querySelectorAll('#abas button').forEach(b => b === $(`#abas [data-aba="${aba}"]`) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const sid = S.estado && S.estado.sessaoAtiva ? S.estado.sessaoId : null;
   if (sid !== sidFoco) { sidFoco = sid; foco.ord = foco.n = null; }
@@ -43,9 +44,10 @@ function render() {
 }
 function ir(a) { aba = a; render(); scrollTo(0, 0); }
 Object.assign(ui, {
-  render, toast,
+  render, toast, local: responder,
   sync() {
-    const e = $('#sync'); e.className = S.sync;
+    const e = $('#sync'); if (!S.cfg) { e.className = 'ok'; e.textContent = 'No aparelho'; return; }
+    e.className = S.sync;
     e.textContent = { ok: 'Sincronizado', pend: S.fila.length + ' na fila', err: 'Erro ao sincronizar', off: 'Offline' }[S.sync];
   }
 });
@@ -72,7 +74,7 @@ function verificar() {
 }
 function resumo(s, p) {
   const dur = s.min || (s.inicio ? Math.max(1, Math.round((Date.now() - s.inicio) / 60000)) : 0), prs = Math.max(0, p.prsTotal - s.prs);
-  guardar('sessoes', { id: s.sid, data: s.data || p.hoje, plano: s.plano, series: s.series, vol: s.vol, min: dur, sets: s.sets || [], obs: s.obs || '', ...(s.leve ? { leve: true } : {}) });
+  if (S.cfg) guardar('sessoes', { id: s.sid, data: s.data || p.hoje, plano: s.plano, series: s.series, vol: s.vol, min: dur, sets: s.sets || [], obs: s.obs || '', ...(s.leve ? { leve: true } : {}) });
   const d = document.createElement('dialog'); d.className = 'modal resumo';
   d.innerHTML = `<form method="dialog"><p class="olho">Sessão concluída</p><h2>${esc(s.plano)}</h2><p class="mut">${esc(p.mensagem)}</p>
     ${p.nivel > s.nivel ? `<p class="alvo">Você subiu para o nível ${p.nivel}: ${esc(p.titulo)}</p>` : ''}
@@ -153,7 +155,7 @@ const ACOES = {
     const ex = exDe(Number(b.dataset.o)), c = ex && coachAgora(ex); if (!c) return;
     c.alvo.forEach(([s, kg]) => { s.kg = fmt(kg); s.tocado = true; }); salvar();
   },
-  trocar: b => trocar(exDe(Number(b.dataset.o))),
+  trocar(b) { const o = trocar(exDe(Number(b.dataset.o))); if (o) { foco.ord = o; foco.n = null; } },
   destrocar: b => destrocar(exDe(Number(b.dataset.o))),
   curta(b) {
     const c = cron(), min = Number(b.dataset.min);
@@ -197,13 +199,18 @@ const ACOES = {
   },
   async 'salvar-cfg'(b) {
     const nova = { url: $('#c-url').value.trim(), token: $('#c-tok').value.trim() };
+    if (!S.cfg && S.estado.sessaoAtiva) return toast('Encerre a sessão antes de conectar a planilha.', 4000);
     b.disabled = true;
     try {
       const r = await api({ action: 'ping' }, 20000, nova);
-      if (r.ok) { S.cfg = nova; ls.set('cfg', nova); toast('Conectado'); await atualizar(); return ir('inicio'); }
+      if (r.ok) { conectar(nova); toast('Conectado'); await atualizar(); return ir('inicio'); }
       toast('Recusado: ' + (r.erro || 'token inválido'), 4000);
     } catch { toast('Não consegui conectar. Confira a URL.', 4000); }
     b.disabled = false;
+  },
+  async 'voltar-planilha'() {
+    if (S.estado.sessaoAtiva) return toast('Encerre a sessão antes de trocar.', 4000);
+    if (await confirmar('Voltar a usar a planilha?', 'Os treinos feitos só no aparelho não serão enviados.', 'Voltar')) { conectar(ls.get('cfgPlanilha', null)); ls.set('cfgPlanilha', null); atualizar(); }
   },
   async 'limpar-cache'() {
     const n = S.fila.length + S.falhas.length;
@@ -212,7 +219,9 @@ const ACOES = {
   }
 };
 
-const SEM_RENDER = new Set(['ok', 'editar', 'focar', 'focar-serie', 'cancelar-edicao', 'ir', 'carregar', 'salvar-cfg', 'descanso', 'csv', 'lembretes', 'backup', 'pl-copiar']);
+function conectar(cfg) { if (!S.cfg) S.estado = null; S.cfg = cfg; ls.set('cfg', cfg); }
+
+const SEM_RENDER = new Set(['ok', 'editar', 'focar', 'focar-serie', 'cancelar-edicao', 'ir', 'carregar', 'salvar-cfg', 'descanso', 'csv', 'lembretes', 'pl-copiar']);
 document.addEventListener('click', e => {
   const n = e.target.closest('#abas button'); if (n) { ir(n.dataset.aba); if (aba === 'evolucao') atualizar(); return; }
   const b = e.target.closest('[data-acao]'); if (!b) return;
@@ -257,6 +266,7 @@ document.addEventListener('change', async e => {
   else if (d.marca) await marcar(d.marca, t.checked);
   else if (d.est) mudarEstrategia(d.est, t.value);
   else if (d.aj) await mudarDia(d.aj, d.campo, t.value);
+  else if (d.agd) mudarAgenda(Number(d.agd), d.campo, t.value);
   else if (d.livre) livre[d.livre] = t.checked;
   else if (d.fc) fc[d.fc] = t.value;
   else if (d.pl) editarPlano(t);
@@ -284,9 +294,10 @@ async function lerHash() {
   const p = new URLSearchParams(location.hash.slice(1)), nova = { url: p.get('url'), token: p.get('token') };
   if (!nova.url || !nova.token) return;
   history.replaceState(null, '', location.pathname);
-  const mudou = S.cfg && (S.cfg.url !== nova.url || S.cfg.token !== nova.token);
-  if (mudou && !await confirmar('Trocar a planilha conectada?', 'Este link envia seus registros para outro endereço: ' + nova.url, 'Trocar')) return;
-  S.cfg = nova; ls.set('cfg', nova); aba = 'inicio'; render(); atualizar();
+  if (!S.cfg && S.estado.sessaoAtiva) return toast('Encerre a sessão antes de conectar a planilha.', 5000);
+  const mudou = S.cfg ? S.cfg.url !== nova.url || S.cfg.token !== nova.token : D.sessoes.length || D.planos.length;
+  if (mudou && !await confirmar(S.cfg ? 'Trocar a planilha conectada?' : 'Conectar a uma planilha?', 'Este link envia seus registros para outro endereço: ' + nova.url, 'Trocar')) return;
+  conectar(nova); aba = 'inicio'; render(); atualizar();
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

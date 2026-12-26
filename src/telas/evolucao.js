@@ -79,6 +79,6 @@ function relatorios(p) {
 function conquistas(p) {
   const g = CONQUISTAS.filter(c => c[2](p)), m = minhasMissoes(p), falta = Math.max(0, p.xpProximoNivel - p.xp);
   return `<section class="card"><h3>Nível ${p.nivel}: ${esc(p.titulo)}</h3>${barra(p.xp - p.xpInicioNivel, p.xpProximoNivel - p.xpInicioNivel, 'Progresso do nível')}<p class="mut">${p.xp} XP. Faltam ${falta} para o próximo nível. Sequência atual: ${plural(p.sequencia, 'dia', 'dias')}, recorde ${p.recorde}.</p></section>
-  <section class="card"><h3>Desafios da semana</h3>${listaMissoes(m.semana)}</section><section class="card"><h3>Desafios do mês</h3>${listaMissoes(m.mes)}<p class="mut">O XP continua sendo calculado pela planilha.</p></section>
+  <section class="card"><h3>Desafios da semana</h3>${listaMissoes(m.semana)}</section><section class="card"><h3>Desafios do mês</h3>${listaMissoes(m.mes)}</section>
   <section class="card"><h3>Conquistas <small>${g.length} de ${CONQUISTAS.length}</small></h3><div class="badges">${CONQUISTAS.map(c => `<div class="${g.includes(c) ? 'on' : ''}"><b aria-hidden="true">${c[0]}</b>${c[1]}${g.includes(c) ? '' : '<span class="so-leitor"> (bloqueada)</span>'}</div>`).join('')}</div></section>`;
 }

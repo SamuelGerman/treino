@@ -66,7 +66,7 @@ function ultima(ex, aberta) {
   const l = D.sessoes.filter(s => s.id !== S.estado.sessaoId && (s.sets || []).some(x => x.exId === ex.exId)), u = l[l.length - 1], sets = s => s.sets.filter(x => x.exId === ex.exId);
   const cheia = l.filter(s => !s.leve).pop(), ant = lerAnterior(ex.anterior);
   if (u && u.leve && cheia) return sets(cheia);
-  return aberta && ant.length ? ant : u ? sets(u) : ant;
+  return aberta && S.cfg && ant.length ? ant : u ? sets(u) : ant;
 }
 export const sugestao = (ex, aberta) => decidir({ ult: ultima(ex, aberta), faixa: faixaHoje(ex), incr: incrDe(ex), estrategia: estrategiaDe(ex.exId), hist: ((S.estado.hist || {})[ex.exId]), parado: diasParado(), pront: prontidaoHoje(), deload: semanaLeve() });
 export function deload() {
@@ -90,5 +90,5 @@ export const todas = ex => ex.sets.concat(setsLocais(ex));
 export const feitasHoje = ex => feitas(ex) + setsLocais(ex).filter(s => s.ok).length;
 export const pronto = ex => feitasHoje(ex) >= alvoSeries(ex);
 // Séries feitas no formato do histórico. As de troca local levam o exercício realmente feito, então não entram na progressão do prescrito.
-export const registros = exs => exs.flatMap(x => { const s = (cron().subs || {})[x.ordem] || {}, g = v => ({ kg: num(v.kg) || 0, reps: num(v.reps) || 0, rir: num(v.rir) || 0 }), troca = s.de && !s.local && x.exId !== s.de.exId ? { noLugarDe: s.de.nome } : {};
+export const registros = exs => exs.flatMap(x => { const s = (cron().subs || {})[x.ordem] || {}, g = v => ({ kg: num(v.kg) || 0, reps: num(v.reps) || 0, rir: num(v.rir) || 0, ...(x.exec && x.exec !== 'Boa' ? { exec: x.exec } : {}) }), troca = s.de && !s.local && x.exId !== s.de.exId ? { noLugarDe: s.de.nome } : {};
   return x.sets.filter(v => v.ok).map(v => ({ exId: x.exId, nome: x.nome, n: v.n, ...g(v), ...troca })).concat(setsLocais(x).filter(v => v.ok).map(v => ({ exId: s.exId, nome: s.nome, grupo: s.grupo, n: v.n, ...g(v), noLugarDe: s.de.nome }))); });

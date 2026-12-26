@@ -78,9 +78,9 @@ export const acoes = {
     const dados = { data, tipo: f.tipo, equip: fora ? 'Outro' : f.equip, duracao: dur, obs };
     [['fcMedia', 'fcMedia'], ['rpe', 'rpe'], ['distancia', 'distancia'], ['fcMax', 'fcMax']].forEach(([a, b]) => { if (n(a)) dados[b] = n(a); });
     if (f.tipo === 'HIIT') { const o = opc(); dados.intervalos = Array.from({ length: o.rounds }, (_, i) => ({ trabalho: o.trab, descanso: i === o.rounds - 1 ? '' : o.desc })); }
-    guardar('cardio', { id: cid, data: data || chaveDia(new Date()), tipo: f.tipo, equip: f.equip, duracao: dur, distancia: n('distancia'), continua, fcMedia: n('fcMedia'), fcMax: n('fcMax'), rpe: n('rpe'), kcal: calorias(f.equip, dur, peso()), obs: f.obs || '' });
+    guardar('cardio', { id: cid, data: data || chaveDia(new Date()), tipo: f.tipo, equip: f.equip, duracao: dur, distancia: n('distancia'), continua, fcMedia: n('fcMedia'), fcMax: n('fcMax'), rpe: n('rpe'), kcal: calorias(f.equip, dur, peso()), obs: f.obs || '', ...(dados.intervalos ? { intervalos: dados.intervalos } : {}) });
     form.v = { ...f, duracao: '', distancia: '', continua: '', fcMedia: '', fcMax: '', rpe: '', obs: '' }; ls.set('cardioForm', form.v);
     enfileirar('cardio', { action: 'cardio', cid, dados }); toast('Cardio registrado'); return true;
   },
-  async 'cardio-excluir'(b) { if (await confirmar('Remover do aparelho?', 'O registro continua na planilha.', 'Remover')) await remover('cardio', b.dataset.id); },
+  async 'cardio-excluir'(b) { if (await confirmar(S.cfg ? 'Remover do aparelho?' : 'Excluir este cardio?', S.cfg ? 'O registro continua na planilha.' : 'Os totais e o XP serão recalculados. Não dá para desfazer.', 'Remover')) await remover('cardio', b.dataset.id); },
 };

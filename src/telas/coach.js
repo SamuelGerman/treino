@@ -37,7 +37,7 @@ export function telaCoach() {
   <section class="card"><h3>Volume planejado na semana</h3>${vol.grupos.length ? `<ul class="lista">${vol.grupos.map(g => `<li><span>${esc(g.g)}${g.nota ? `<br><small class="mut">${g.nota === 'baixo' ? 'Menos de 6 séries diretas' : 'Mais de 20 séries diretas'}</small>` : ''}</span><b>${plural(g.n, 'série', 'séries')}</b></li>`).join('')}</ul>` : ''}
     ${vol.faltam.length ? `<p class="mut">Fora da conta, por ainda não terem sido abertas aqui: ${esc(vol.faltam.join(', '))}.</p>` : '<p class="mut">Conta só o músculo principal de cada exercício.</p>'}</section>
   ${presos.length ? `<section class="card"><h3>Exercícios estagnados</h3><ul class="lista">${presos.map(id => { const i = infoEx(id, S.nomes[id]), s = substitutos(i)[0]; return `<li><span>${esc(S.nomes[id] || (i && i.nome) || id)}<br><small class="mut">${estrategiaDe(id) === 'ondulatoria' ? 'Já na ondulatória.' : 'Tente a ondulatória por algumas semanas.'}${s ? ` Alternativa: ${esc(s.nome)}.` : ''}</small></span>${estrategiaDe(id) === 'ondulatoria' ? '' : `<button class="link" data-acao="ondular" data-id="${esc(id)}">Usar ondulatória</button>`}</li>`; }).join('')}</ul></section>` : ''}
-  <p class="mut">As sugestões seguem regras fixas sobre seus registros. A planilha mantém a regra dela; a carga só muda quando você aplica a sugestão no treino.</p>`;
+  <p class="mut">As sugestões seguem regras fixas sobre seus registros. ${S.cfg ? 'A planilha mantém a regra dela; a carga só muda quando você aplica a sugestão no treino.' : 'O treino já abre com a carga sugerida.'}</p>`;
 }
 export function mudarEstrategia(id, v) { perfil.porEx = { ...perfil.porEx }; if (v) perfil.porEx[id] = v; else delete perfil.porEx[id]; salvarPerfil(); }
 export const acoes = {

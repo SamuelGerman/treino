@@ -4,7 +4,7 @@ import { num, fmt, dia, analisarForca } from './dominio.js';
 import { prontidao, normalAgenda } from './analise.js';
 
 export const ESTRATEGIAS = {
-  dupla: ['Dupla progressão', 'Suba as repetições até o topo da faixa em todas as séries; só então suba a carga. É a regra da planilha.'],
+  dupla: ['Dupla progressão', 'Suba as repetições até o topo da faixa em todas as séries; só então suba a carga. É a regra que a planilha usava.'],
   rir: ['Autorregulação por RIR', 'A carga acompanha o esforço: sobra de repetições aumenta, esforço acima da meta reduz.'],
   linear: ['Linear', 'Sobe a carga sempre que todas as séries atingem o mínimo da faixa. Rende mais em exercícios novos.'],
   topset: ['Série pesada e redução', 'Uma série no mínimo da faixa e as demais 10% mais leves, no topo da faixa.'],
@@ -50,6 +50,7 @@ export function decidir({ ult, faixa, incr = 2.5, estrategia = 'dupla', hist, pa
   return r;
 
   function porEstrategia() {
+    if (s.some(x => x.exec && x.exec !== 'Boa')) return { acao: 'manter', kg, reps: a, motivo: 'Execução marcada como inadequada. Corrija a técnica antes de progredir.' };
     if (estrategia === 'ondulatoria') {
       const rm = Math.max(...s.map(e1rm)), pesada = media(s.map(x => x.reps)) > (a + b) / 2, reps = pesada ? a : b;
       return { acao: pesada ? 'pesada' : 'leve', kg: Math.round(rm / (1 + reps / 30) / incr) * incr, reps, motivo: pesada ? 'A última foi leve: hoje é dia pesado.' : 'A última foi pesada: hoje é dia leve, com mais repetições.' };
