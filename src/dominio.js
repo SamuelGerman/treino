@@ -1,0 +1,127 @@
+// Regras puras (sem DOM nem rede), cobertas por tests/dominio.test.mjs
+export const num = v => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
+export const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
+export const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+export const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+export const chaveDia = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+export const dia = k => new Date(k + 'T12:00:00');
+export const somaDias = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+export const diaSemana = d => (d.getDay() + 6) % 7; // 0 = segunda
+
+export const feitas = ex => ex.sets.filter(s => s.ok && !s.extra).length;
+export const completo = ex => feitas(ex) >= ex.series;
+export function totais(exs) {
+  let series = 0, vol = 0;
+  exs.forEach(e => e.sets.forEach(s => { if (s.ok) { series++; vol += (num(s.kg) || 0) * (num(s.reps) || 0); } }));
+  return { series, vol };
+}
+
+export function validarSerie(s) {
+  const kg = num(s.kg), reps = num(s.reps), rir = num(s.rir);
+  if (!(kg >= 0)) return { erro: 'Informe a carga (0 para peso corporal).' };
+  if (!(reps >= 1) || !Number.isInteger(reps)) return { erro: 'Informe as repetições.' };
+  if (!(rir >= 0 && rir <= 10)) return { erro: 'Informe o RIR (0 a 10).' };
+  return { kg, reps, rir };
+}
+
+// Junta o estado do servidor com o que só existe no aparelho: rascunhos, correções em aberto e itens na fila.
+export function mesclarEstado(local, novo, fila) {
+  if (!local || !novo || !local.sessaoId || novo.sessaoId !== local.sessaoId) return novo;
+  const naFila = (tipo, ordem, n) => fila.some(i => i.tipo === tipo && i.body.sid === novo.sessaoId && i.body.ordem === ordem && (n === undefined || i.body.n === n));
+  (novo.exercicios || []).forEach(ex => {
+    const a = (local.exercicios || []).find(x => x.ordem === ex.ordem && x.exId === ex.exId);
+    if (!a) return;
+    if (naFila('exec', ex.ordem)) ex.exec = a.exec;
+    ex.sets.forEach(s => {
+      const o = a.sets.find(x => x.n === s.n);
+      if (!o) return;
+      if (o.editando || naFila('serie', ex.ordem, s.n)) { Object.assign(s, o); return; }
+      if (o.sync === 'erro' && !o.ok) { // recusada: mantém o que foi digitado; "antes" é o valor que a planilha tem
+        const antes = s.ok && { kg: s.kg, reps: s.reps, rir: s.rir, sync: '' };
+        Object.assign(s, o); if (antes) { s.editando = true; s.antes = antes; }
+        return;
+      }
+      if (s.ok) return;
+      s.tocado = o.tocado;
+      ['kg', 'reps', 'rir'].forEach(c => { if (String(o[c] ?? '') !== '') s[c] = o[c]; });
+    });
+  });
+  return novo;
+}
+
+// Sessão iniciada sem internet: troca o id provisório pelo da planilha nos itens da fila.
+// Devolve os itens cujo exercício não está mais na ficha.
+export function religar(local, novo, fila, prov) {
+  const orfaos = [];
+  const resto = fila.filter(i => {
+    if (i.body.sid !== prov) return true;
+    i.body.sid = novo.sessaoId;
+    if (i.body.ordem === undefined) return true;
+    const a = local.exercicios.find(x => x.ordem === i.body.ordem), b = a && novo.exercicios.find(x => x.exId === a.exId);
+    if (!b) { orfaos.push(i); return false; }
+    i.body.ordem = b.ordem; return true;
+  });
+  if (local.sessaoId === prov) {
+    local.sessaoId = novo.sessaoId;
+    local.exercicios.forEach(a => { const b = novo.exercicios.find(x => x.exId === a.exId); if (b) a.ordem = b.ordem; });
+  }
+  return { fila: resto, orfaos };
+}
+
+// hist: [[quando, 1RM estimado], ...] do mais antigo ao mais novo
+export function analisarForca(hist) {
+  if (!hist || hist.length < 2) return null;
+  const v = hist.map(x => Number(x[1])), melhor = Math.max(...v), semMelhora = v.length - 1 - v.indexOf(melhor);
+  return { de: v[0], para: v[v.length - 1], melhor, semMelhora, pct: v[0] ? (v[v.length - 1] / v[0] - 1) * 100 : 0, estagnado: v.length >= 4 && semMelhora >= 3 };
+}
+
+// calendario: { 'AAAA-MM-DD': 1 cardio | 2 força | 3 os dois }
+export function porSemana(cal, inicioSemana, n) {
+  const chaves = Object.keys(cal).filter(k => cal[k]).sort(), r = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const ini = somaDias(dia(inicioSemana), -7 * i);
+    if (!chaves.length || chaveDia(somaDias(ini, 6)) < chaves[0]) continue; // antes do primeiro registro
+    let forca = 0;
+    for (let d = 0; d < 7; d++) if ((cal[chaveDia(somaDias(ini, d))] || 0) & 2) forca++;
+    r.push({ ini: chaveDia(ini), forca });
+  }
+  return r;
+}
+
+export function insights(p, hist, nomes, sessoes) {
+  const r = [];
+  Object.entries(hist || {}).forEach(([id, h]) => {
+    const a = analisarForca(h), nome = nomes[id];
+    if (!a || !nome) return;
+    if (a.estagnado) r.push({ tom: 'atencao', txt: `${nome}: ${a.semMelhora} sessões sem superar o melhor 1RM estimado (${fmt(a.melhor)} kg).` });
+    else if (h.length >= 4 && a.semMelhora === 0 && a.pct > 0) r.push({ tom: 'bom', txt: `${nome}: melhor marca na última sessão, ${fmt(Math.round(a.pct * 10) / 10)}% acima do início do histórico.` });
+  });
+  const ult = sessoes[sessoes.length - 1], ant = ult && sessoes.slice(0, -1).reverse().find(s => s.plano === ult.plano);
+  if (ant && ant.vol > 0) {
+    const d = (ult.vol / ant.vol - 1) * 100;
+    if (Math.abs(d) >= 5) r.push({ tom: d >= 30 ? 'atencao' : 'neutro', txt: `Volume de ${ult.plano} ${d > 0 ? 'subiu' : 'caiu'} ${fmt(Math.abs(Math.round(d)))}% em relação à sessão anterior${d >= 30 ? '. Aumento brusco: observe a recuperação.' : '.'}` });
+  }
+  if (p.metaCardio && p.cardioSemana >= p.metaCardio) r.push({ tom: 'bom', txt: 'Meta de cardio da semana cumprida.' });
+  return r.sort((a, b) => (b.tom === 'atencao') - (a.tom === 'atencao')).slice(0, 5);
+}
+
+// Os nomes são a chave gravada em localStorage.badges: não renomear.
+const streak = p => Math.max(p.sequencia, p.recorde);
+export const CONQUISTAS = [
+  ['🥇', 'Primeiro treino', p => p.sessoesTotal >= 1],
+  ['🔟', '10 sessões', p => p.sessoesTotal >= 10],
+  ['💪', '50 sessões', p => p.sessoesTotal >= 50],
+  ['💯', '100 séries', p => p.seriesTotal >= 100],
+  ['🏋️', '1 tonelada', p => p.volumeTotal >= 1000],
+  ['🐘', '10 toneladas', p => p.volumeTotal >= 10000],
+  ['🏆', 'Primeiro PR', p => p.prsTotal >= 1],
+  ['👑', '5 PRs', p => p.prsTotal >= 5],
+  ['🔥', 'Streak 3 dias', p => streak(p) >= 3],
+  ['⚡', 'Streak 7 dias', p => streak(p) >= 7],
+  ['🌋', 'Streak 30 dias', p => streak(p) >= 30],
+  ['🎯', 'Semana perfeita', p => p.semanasMeta >= 1],
+  ['📆', '4 semanas com meta', p => p.semanasMeta >= 4],
+  ['🏃', 'Cardio 150 min', p => p.cardioMin >= 150],
+  ['🚴', 'Cardio 600 min', p => p.cardioMin >= 600],
+  ['⭐', 'Nível 5', p => p.nivel >= 5],
+];
