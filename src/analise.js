@@ -71,16 +71,16 @@ export function recordes(hist, nomes) {
   Object.entries(hist || {}).forEach(([id, h]) => { let m = -1; h.forEach(([q, v], i) => { v = Number(v); if (i && v > m) r.push({ nome: nomes[id] || id, q, i, v, de: m }); m = Math.max(m, v); }); });
   return r.sort((a, b) => String(b.q).localeCompare(String(a.q)));
 }
-// Planejado x realizado nos dias que já passaram. Descanso planejado conta como cumprido.
-export function aderencia(cal, agenda, hoje, n) {
-  const ks = Object.keys(cal || {}).filter(k => cal[k]).sort(); let plan = 0, feito = 0;
-  if (!ks.length || !agenda || !agenda.length) return { plan, feito, pct: NaN };
-  for (let i = 1; i <= n; i++) {
-    const d = somaDias(dia(hoje), -i), k = chaveDia(d), a = agenda[diaSemana(d)] || {};
-    if (k < ks[0]) break;
-    if (normalAgenda(a.musculacao)) { plan++; if (cal[k] & 2) feito++; }
-    if (normalAgenda(a.cardio)) { plan++; if (cal[k] & 1) feito++; }
+// Planejado x realizado, por semana: treino feito em outro dia da mesma semana conta. Descanso e afastamento não pesam.
+// agendaDe(k) devolve o plano daquela data, já com as mudanças do usuário.
+export function aderencia(cal, agendaDe, hoje, n) {
+  const ks = Object.keys(cal || {}).filter(k => cal[k]).sort(), sem = {}; let plan = 0, feito = 0;
+  for (let i = 1; ks.length && i <= n; i++) {
+    const k = chaveDia(somaDias(dia(hoje), -i)); if (k < ks[0]) break;
+    const a = agendaDe(k), s = sem[segunda(k)] ||= [0, 0, 0, 0], f = cal[k] || 0;
+    if (normalAgenda(a.musculacao)) s[0]++; if (f & 2) s[1]++; if (normalAgenda(a.cardio)) s[2]++; if (f & 1) s[3]++;
   }
+  Object.values(sem).forEach(([a, b, c, d]) => { plan += a + c; feito += Math.min(a, b) + Math.min(c, d); });
   return { plan, feito, pct: plan ? feito * 100 / plan : NaN };
 }
 export function resumoPeriodo(d, cal, de, ate) {
@@ -125,7 +125,7 @@ export function missoes({ p, d, hoje, agendaHoje, metaProt }) {
   };
 }
 
-// ===== CSV e agenda =====
+// ===== CSV =====
 const campoCsv = v => { let s = typeof v === 'number' ? fmt(v) : String(v ?? ''); if (typeof v !== 'number' && /^[=+\-@\t]/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 export const csv = (cols, linhas) => '\ufeff' + [cols.map(c => c[0]), ...linhas.map(l => cols.map(c => typeof c[1] === 'function' ? c[1](l) : l[c[1]]))].map(l => l.map(campoCsv).join(';')).join('\r\n');
 export function lerCsv(t) {
@@ -161,14 +161,9 @@ export function unir(col, atuais, novos) {
   const r = atuais.map(x => ({ ...x }));
   novos.forEach(n => {
     const i = r.findIndex(x => x.id === n.id || (col === 'cardio' && x.data === n.data && x.tipo === n.tipo && x.duracao === n.duracao));
-    if (i < 0) r.push(n); else Object.entries(n).forEach(([k, v]) => { if (!vazio(v) && vazio(r[i][k])) r[i][k] = v; });
+    if (i < 0) r.push(n); else if (col !== 'ajustes') Object.entries(n).forEach(([k, v]) => { if (!vazio(v) && vazio(r[i][k])) r[i][k] = v; });
   });
   return r.sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
-}
-export function ics(agenda, hora, hoje) {
-  const D = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], z = k => k.replace(/-/g, ''), txt = s => s.replace(/[\\;,]/g, '\\$&');
-  const ev = agenda.map((a, i) => { const t = [normalAgenda(a.musculacao), normalAgenda(a.cardio)].filter(Boolean).join(' + '); if (!t) return ''; const k = z(chaveDia(somaDias(dia(segunda(hoje)), i + 7))); return ['BEGIN:VEVENT', `UID:training-os-${i}`, `DTSTAMP:${z(hoje)}T000000Z`, `DTSTART:${k}T${hora.replace(':', '')}00`, 'DURATION:PT1H', `RRULE:FREQ=WEEKLY;BYDAY=${D[i]}`, 'SUMMARY:' + txt(t), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + txt(t), 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT'].join('\r\n'); }).filter(Boolean);
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Training OS//PT', ...ev, 'END:VCALENDAR', ''].join('\r\n');
 }
 // Linhas prontas para colar no bloco do plano em PLANOS
 export const planoTsv = pl => pl.itens.map((x, i) => [i + 1, x.nome, x.series, x.repsMin, x.repsMax, x.rirMin, x.rirMax, x.descanso, x.incr].map(v => typeof v === 'number' ? fmt(v) : v).join('\t')).join('\n');

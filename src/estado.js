@@ -46,7 +46,9 @@ export function aplicar(novo) {
   (novo.exercicios || []).forEach(e => { if (e.exId != null) S.nomes[e.exId] = e.nome; });
   ls.set('nomes', S.nomes);
   if (novo.sessaoAtiva && novo.plano && novo.exercicios.length) {
-    S.modelos[novo.plano] = novo.exercicios.map(e => ({ ...e, sets: e.sets.map(s => ({ n: s.n, extra: s.extra, kg: s.kg, reps: '', rir: '', ok: false })) }));
+    // exercício trocado só hoje não muda a ficha guardada
+    const subs = S.cron.sid === novo.sessaoId && S.cron.subs || {}, antes = S.modelos[novo.plano] || [];
+    S.modelos[novo.plano] = novo.exercicios.map(e => subs[e.ordem] && !subs[e.ordem].local && antes.find(x => x.ordem === e.ordem) || ({ ...e, sets: e.sets.map(s => ({ n: s.n, extra: s.extra, kg: s.kg, reps: '', rir: '', ok: false })) }));
     ls.set('modelos', S.modelos);
   }
   salvar();

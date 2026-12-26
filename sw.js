@@ -1,8 +1,8 @@
 // Ao publicar mudanças, suba o número da versão.
-const V = 'tos-v4';
+const V = 'tos-v5';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './src/estilo.css',
-  ...['app', 'dominio', 'estado', 'timer', 'ui', 'prefs', 'dados', 'catalogo', 'analise', 'rascunho',
-    ...['inicio', 'treino', 'evolucao', 'cardio', 'perfil', 'corpo', 'saude', 'ajustes', 'planejador'].map(t => 'telas/' + t)].map(f => `./src/${f}.js`)];
+  ...['app', 'dominio', 'estado', 'timer', 'ui', 'prefs', 'dados', 'catalogo', 'analise', 'rascunho', 'coach', 'semana', 'plano', 'programa', 'lembretes',
+    ...['inicio', 'treino', 'evolucao', 'cardio', 'perfil', 'corpo', 'saude', 'ajustes', 'planejador', 'coach', 'semana', 'programa', 'lembretes', 'troca'].map(t => 'telas/' + t)].map(f => `./src/${f}.js`)];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 // Só apaga caches deste app: o domínio github.io é compartilhado com outros projetos.
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('tos-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

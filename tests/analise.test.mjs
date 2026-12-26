@@ -30,7 +30,7 @@ test('treino guiado', () => {
 });
 test('aderência: descanso planejado não conta contra', () => {
   const ag = Array(7).fill({ musculacao: 'Descanso', cardio: '-' }).map((x, i) => i === 0 ? { musculacao: 'A', cardio: '-' } : x);
-  assert.deepEqual(A.aderencia({ '2026-12-14': 2, '2026-12-22': 1 }, ag, '2026-12-26', 28), { plan: 2, feito: 1, pct: 50 });
+  assert.deepEqual(A.aderencia({ '2026-12-14': 2, '2026-12-22': 1 }, k => ag[(new Date(k + 'T12:00').getDay() + 6) % 7], '2026-12-26', 28), { plan: 2, feito: 1, pct: 50 });
 });
 test('insights extras: queda recorrente e salto de volume', () => {
   const t = A.insightsExtra({ hist: { a: [[1, 60], [2, 58], [3, 57], [4, 55]] }, nomes: { a: 'Supino' }, sessoes: [{ data: '2026-12-08', vol: 1000 }, { data: '2026-12-15', vol: 1500 }], cal: { '2026-12-15': 2 }, hoje: '2026-12-26' }).map(x => x.txt).join('|');
@@ -55,8 +55,6 @@ test('importa abas da planilha e une sem duplicar', () => {
   assert.equal(A.unir('cardio', [{ id: 'a', data: 'd', tipo: 'Z', duracao: 30 }], [{ id: 'C1', data: 'd', tipo: 'Z', duracao: 30, rpe: 5 }]).length, 1);
   assert.deepEqual(A.daPlanilha('a,b\n1,2'), {});
 });
-test('ics semanal e TSV da aba PLANOS', () => {
-  const t = A.ics([{ musculacao: 'Lower A', cardio: '-' }, { musculacao: 'Descanso', cardio: '-' }], '18:30', '2026-12-26');
-  assert.match(t, /DTSTART:20261228T183000/); assert.equal(t.match(/BEGIN:VEVENT/g).length, 1);
+test('TSV da aba PLANOS', () => {
   assert.equal(A.planoTsv({ itens: [{ nome: 'Supino', series: 3, repsMin: 4, repsMax: 6, rirMin: 2, rirMax: 2, descanso: 150, incr: 2.5 }] }), '1\tSupino\t3\t4\t6\t2\t2\t150\t2,5');
 });

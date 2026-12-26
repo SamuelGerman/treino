@@ -1,20 +1,29 @@
-import { S, ui, ls, api, salvar, aplicar, setSync, enfileirar, atualizar, invalidar, exDe, cron, salvarCron, iniciarOffline, uid } from './estado.js';
+import { S, ui, ls, api, salvar as salvarEstado, aplicar, setSync, enfileirar, atualizar, invalidar, exDe, cron, salvarCron, iniciarOffline, uid } from './estado.js';
 import { D, abrir, guardar, remover } from './dados.js';
 import { prefs, perfil, salvarPrefs, salvarPerfil, aplicarTema, un, paraKg, deKg } from './prefs.js';
 import { $, esc, toast, vibrar, confirmar, confete, sub } from './ui.js';
-import { num, fmt, plural, validarSerie, totais, completo, CONQUISTAS } from './dominio.js';
+import { num, fmt, plural, validarSerie, CONQUISTAS } from './dominio.js';
 import { comecar, parar, tick } from './timer.js';
 import { digitar } from './rascunho.js';
 import { telaInicio, amanha } from './telas/inicio.js';
-import { telaTreino, foco, bib, emOrdem, minutos, carga, passoKg, nota } from './telas/treino.js';
+import { telaTreino, foco, bib, emOrdem, minutos, passoKg, coachAgora } from './telas/treino.js';
 import { telaEvolucao, filtro } from './telas/evolucao.js';
 import { telaCardio, form, hoje, calculo, acoes as acCardio } from './telas/cardio.js';
 import { telaPerfil, med, MED } from './telas/perfil.js';
+import { mudarEstrategia, ver, acoes as acCoach } from './telas/coach.js';
+import { livre, mudarDia, aoDesfazer, acoes as acSemana } from './telas/semana.js';
+import { t as troca, trocar, destrocar, obsTrocas } from './telas/troca.js';
+import { acoes as acPrograma } from './telas/programa.js';
+import { mudarForm, mudarDiaForm, marcar, avisar, acoes as acLembretes } from './telas/lembretes.js';
+import { alvoSeries, pronto, semanaLeve, grupo, todas, feitasHoje, registros } from './plano.js';
+import { versaoCurta } from './coach.js';
 import { fc, carregarFotos, novaFoto, acoes as acCorpo } from './telas/corpo.js';
 import { acoes as acSaude } from './telas/saude.js';
 import { importar, acoes as acAjustes } from './telas/ajustes.js';
 import { editarPlano, adicionarEx, acoes as acPlano } from './telas/planejador.js';
 
+// séries de um exercício trocado ficam no cron, não no estado da planilha
+const salvar = () => { salvarEstado(); salvarCron(); };
 const TELAS = { inicio: telaInicio, treino: telaTreino, evolucao: telaEvolucao, cardio: telaCardio, perfil: telaPerfil };
 const abertos = {};
 let aba = 'inicio', sidFoco = null;
@@ -53,9 +62,9 @@ function verificar() {
   }
   const snap = ls.get('snap', null);
   if (e.sessaoAtiva) {
-    const t = totais(e.exercicios);
-    ls.set('snap', { sid: e.sessaoId, plano: e.plano, inicio: e.inicio, series: t.series, vol: t.vol, xp: p.xp, prs: p.prsTotal, nivel: p.nivel, prsNomes: e.prsSessao || [], fim: 0, data: p.hoje, min: minutos() || 1, obs: cron().obs || '',
-      sets: e.exercicios.flatMap(x => x.sets.filter(s => s.ok).map(s => ({ exId: x.exId, nome: x.nome, n: s.n, kg: num(s.kg) || 0, reps: num(s.reps) || 0, rir: num(s.rir) || 0 }))) });
+    const sets = registros(e.exercicios), t = { series: sets.length, vol: sets.reduce((a, x) => a + x.kg * x.reps, 0) };
+    ls.set('snap', { sid: e.sessaoId, plano: e.plano, inicio: e.inicio, series: t.series, vol: t.vol, xp: p.xp, prs: p.prsTotal, nivel: p.nivel, prsNomes: e.prsSessao || [], fim: 0, data: p.hoje, min: minutos() || 1, obs: [cron().obs, obsTrocas()].filter(Boolean).join(' '), leve: semanaLeve(),
+      sets });
   } else if (snap && !snap.mostrado) {
     ls.set('snap', { ...snap, mostrado: true });
     if (snap.series > 0) resumo(snap, p);
@@ -63,7 +72,7 @@ function verificar() {
 }
 function resumo(s, p) {
   const dur = s.min || (s.inicio ? Math.max(1, Math.round((Date.now() - s.inicio) / 60000)) : 0), prs = Math.max(0, p.prsTotal - s.prs);
-  guardar('sessoes', { id: s.sid, data: s.data || p.hoje, plano: s.plano, series: s.series, vol: s.vol, min: dur, sets: s.sets || [], obs: s.obs || '' });
+  guardar('sessoes', { id: s.sid, data: s.data || p.hoje, plano: s.plano, series: s.series, vol: s.vol, min: dur, sets: s.sets || [], obs: s.obs || '', ...(s.leve ? { leve: true } : {}) });
   const d = document.createElement('dialog'); d.className = 'modal resumo';
   d.innerHTML = `<form method="dialog"><p class="olho">Sessão concluída</p><h2>${esc(s.plano)}</h2><p class="mut">${esc(p.mensagem)}</p>
     ${p.nivel > s.nivel ? `<p class="alvo">Você subiu para o nível ${p.nivel}: ${esc(p.titulo)}</p>` : ''}
@@ -85,12 +94,12 @@ async function manterTela() {
   } catch { wake = null; }
 }
 
-const serieDe = b => { const ex = exDe(Number(b.dataset.o)); return [ex, ex && ex.sets.find(x => x.n === Number(b.dataset.n))]; };
+const serieDe = b => { const ex = exDe(Number(b.dataset.o)); return [ex, ex && todas(ex).find(x => x.n === Number(b.dataset.n))]; };
 function focar(ord, n = null) { foco.ord = ord; foco.n = n; render(); }
 function cancelarEdicao(s) { if (s.antes) Object.assign(s, s.antes); s.ok = true; delete s.editando; delete s.antes; }
 
 const ACOES = {
-  ...acCardio, ...acCorpo, ...acSaude, ...acAjustes, ...acPlano,
+  ...acCardio, ...acCorpo, ...acSaude, ...acAjustes, ...acPlano, ...acCoach, ...acSemana, ...acPrograma, ...acLembretes,
   ir(b) { if (b.dataset.sub) sub[b.dataset.aba] = b.dataset.sub; ir(b.dataset.aba); },
   sub(b) { sub[b.dataset.a] = b.dataset.v; scrollTo(0, 0); if (b.dataset.a === 'evolucao') atualizar(); },
   async atualizar() { toast(await atualizar() ? 'Atualizado' : 'Não consegui sincronizar agora.'); render(); },
@@ -109,7 +118,7 @@ const ACOES = {
   'focar-serie': b => focar(Number(b.dataset.o), Number(b.dataset.n)),
   editar(b) {
     const [ex, s] = serieDe(b); if (!s) return;
-    ex.sets.filter(x => x.editando).forEach(cancelarEdicao);
+    todas(ex).filter(x => x.editando).forEach(cancelarEdicao);
     s.antes = { kg: s.kg, reps: s.reps, rir: s.rir, sync: s.sync }; s.ok = false; s.editando = true;
     salvar(); focar(ex.ordem, s.n);
   },
@@ -117,7 +126,7 @@ const ACOES = {
   passo(b) {
     const [ex, s] = serieDe(b); if (!s) return;
     const f = b.dataset.f, d = Number(b.dataset.d), k = f === 'kg', v = k ? deKg(num(s.kg)) : num(s[f]);
-    const ant = ex.sets.filter(x => x.ok).pop();
+    const ant = todas(ex).filter(x => x.ok && !x.sub === !s.sub).pop();
     // campo vazio: o primeiro toque traz o valor da série anterior
     const novo = isNaN(v) ? (ant ? (k ? deKg(num(ant.kg)) : num(ant[f])) : { kg: 0, reps: 8, rir: 2 }[f]) : v + d;
     const x = Math.min(f === 'rir' ? 10 : 9999, Math.max(f === 'reps' ? 1 : 0, Math.round(novo * 100) / 100));
@@ -128,17 +137,28 @@ const ACOES = {
     const [ex, s] = serieDe(b); if (!s || s.ok) return;
     const v = validarSerie(s); if (v.erro) return toast(v.erro);
     s.ok = true; s.sync = 'fila'; delete s.editando; delete s.antes; delete s.msg;
-    const prox = ex.sets.find(x => x.n === s.n + 1); if (prox && !prox.ok && !prox.tocado) prox.kg = s.kg;
-    enfileirar('serie', { action: 'serie', sid: S.estado.sessaoId, ordem: ex.ordem, n: s.n, ...v, exec: ex.exec });
+    const prox = todas(ex).find(x => x.n === s.n + 1); if (prox && !prox.ok && !prox.tocado) prox.kg = s.kg;
+    if (s.sub) { delete s.sync; salvar(); } else enfileirar('serie', { action: 'serie', sid: S.estado.sessaoId, ordem: ex.ordem, n: s.n, ...v, exec: ex.exec });
     const alvo = { dataset: { o: ex.ordem, n: s.n } };
     vibrar(40); if (document.activeElement) document.activeElement.blur();
-    focar(ex.ordem); toast(completo(ex) ? 'Exercício completo' : 'Série registrada', 4000, ['Desfazer', () => { ACOES.editar(alvo); }]);
+    focar(ex.ordem); toast(pronto(ex) ? 'Exercício completo' : 'Série registrada', 4000, ['Desfazer', () => { ACOES.editar(alvo); }]);
   },
   descanso(b) { const ex = exDe(Number(b.dataset.o)); comecar([{ nome: ex ? ex.nome : 'Descanso', seg: Number(prefs.descanso) || (ex && ex.descanso) || 90 }]); },
   ajuste(b) {
     const ex = exDe(Number(b.dataset.o)); if (!ex) return;
-    ex.sets.forEach(s => { if (!s.ok && !s.editando) { s.kg = fmt(paraKg(Math.max(0, deKg(num(s.kg) || 0) + Number(b.dataset.s) * passoKg(ex)))); s.tocado = true; } });
+    todas(ex).forEach(s => { if (!s.ok && !s.editando) { s.kg = fmt(paraKg(Math.max(0, deKg(num(s.kg) || 0) + Number(b.dataset.s) * passoKg(ex)))); s.tocado = true; } });
     salvar(); render();
+  },
+  'coach-usar'(b) {
+    const ex = exDe(Number(b.dataset.o)), c = ex && coachAgora(ex); if (!c) return;
+    c.alvo.forEach(([s, kg]) => { s.kg = fmt(kg); s.tocado = true; }); salvar();
+  },
+  trocar: b => trocar(exDe(Number(b.dataset.o))),
+  destrocar: b => destrocar(exDe(Number(b.dataset.o))),
+  curta(b) {
+    const c = cron(), min = Number(b.dataset.min);
+    if (min) c.alvo = versaoCurta(emOrdem().map(e => ({ ordem: e.ordem, exId: e.exId, nome: e.nome, series: e.series, descanso: e.descanso, feitas: feitasHoje(e) })), min, grupo); else delete c.alvo;
+    foco.ord = foco.n = null; salvarCron(); scrollTo(0, 0);
   },
   exec(b) {
     const ex = exDe(Number(b.dataset.o)); if (!ex) return;
@@ -146,11 +166,11 @@ const ACOES = {
     enfileirar('exec', { action: 'execucao', sid: S.estado.sessaoId, ordem: ex.ordem, exec: ex.exec }); render();
   },
   async encerrar() {
-    const exs = S.estado.exercicios, falta = exs.reduce((a, e) => a + Math.max(0, e.series - e.sets.filter(s => s.ok && !s.extra).length), 0);
+    const exs = S.estado.exercicios, falta = exs.reduce((a, e) => a + Math.max(0, alvoSeries(e) - feitasHoje(e)), 0);
     const texto = (falta ? (falta === 1 ? 'Falta 1 série. ' : `Faltam ${falta} séries. `) : '') + (S.fila.length ? `${plural(S.fila.length, 'item na fila será enviado', 'itens na fila serão enviados')} antes.` : 'O resumo aparece em seguida.');
     if (!await confirmar('Encerrar a sessão?', texto, 'Encerrar')) return;
-    exs.forEach(e => e.sets.filter(s => s.editando).forEach(cancelarEdicao));
-    parar(); enfileirar('encerrar', { action: 'encerrar', sid: S.estado.sessaoId, obs: cron().obs || '' }); render();
+    exs.forEach(e => todas(e).filter(s => s.editando).forEach(cancelarEdicao));
+    parar(); enfileirar('encerrar', { action: 'encerrar', sid: S.estado.sessaoId, obs: [cron().obs, obsTrocas()].filter(Boolean).join(' ') }); render();
   },
   mes(b) { filtro.mes += Number(b.dataset.d); render(); },
   pausar() {
@@ -208,6 +228,7 @@ document.addEventListener('input', e => {
     else if ($('#c-calc')) $('#c-calc').textContent = calculo();
   } else if (d.r) digitar(d.r, t.value);
   else if (d.perfil) { perfil[d.perfil] = t.value; salvarPerfil(); }
+  else if (d.tr) troca[d.tr] = t.value;
   else if (d.nota) salvarNota(d.nota, t.value);
   else if ('notaSessao' in d) { cron().obs = t.value; salvarCron(); }
   else if (d.f) { const [, s] = serieDe(t); if (s) { const v = num(t.value); s[d.f] = d.f === 'kg' && un() === 'lb' && !isNaN(v) ? fmt(paraKg(v)) : t.value; if (d.f === 'kg') s.tocado = true; salvar(); } }
@@ -217,9 +238,9 @@ document.addEventListener('focusin', e => { if (e.target.matches('.passo input')
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('label.bt')) { e.preventDefault(); $('input', e.target).click(); } });
 async function mudarPref(t) {
   const k = t.dataset.pref; prefs[k] = t.type === 'checkbox' ? t.checked : t.value;
-  if (k === 'notificar' && t.checked) {
+  if ((k === 'notificar' || k === 'avisar') && t.checked) {
     const r = 'Notification' in window ? await Notification.requestPermission() : 'denied';
-    if (r !== 'granted') { prefs.notificar = false; toast('Notificações bloqueadas neste navegador.'); }
+    if (r !== 'granted') { prefs[k] = false; toast('Notificações bloqueadas neste navegador.'); }
   }
   salvarPrefs();
 }
@@ -230,16 +251,19 @@ document.addEventListener('change', async e => {
   else if (id === 'f-rel') filtro.rel = t.value;
   else if (id === 'bib-grupo') bib.grupo = t.value;
   else if (id === 'pl-add') { if (t.value) adicionarEx(t.value); }
+  else if (id === 'co-plano') ver.plano = t.value;
+  else if (d.lb) mudarForm(t);
+  else if (d.lbdia) mudarDiaForm(Number(d.lbdia), t.checked);
+  else if (d.marca) await marcar(d.marca, t.checked);
+  else if (d.est) mudarEstrategia(d.est, t.value);
+  else if (d.aj) await mudarDia(d.aj, d.campo, t.value);
+  else if (d.livre) livre[d.livre] = t.checked;
   else if (d.fc) fc[d.fc] = t.value;
   else if (d.pl) editarPlano(t);
   else if (d.pref) await mudarPref(t);
   else if (id === 'foto-nova') { if (t.files[0]) await novaFoto(t.files[0]); }
   else if (id === 'importar') await importar([...t.files]);
-  else if (id === 'trocar' && t.value) {
-    const ex = exDe(Number(d.o)), nome = t.value; if (!ex) return;
-    if (ex.sets.some(s => s.ok)) { toast('Já há séries registradas neste exercício.'); t.value = ''; return; }
-    foco.ord = ex.ordem; enfileirar('trocar', { action: 'trocar', sid: S.estado.sessaoId, ordem: ex.ordem, nome }); toast('Trocando por ' + nome); t.blur(); return;
-  } else if (!d.cf && !d.perfil) return;
+  else if (!d.cf && !d.perfil) return;
   // redesenhar após um campo de texto trocaria o botão no meio do toque
   if (texto) return;
   // adia para o foco já ter ido ao próximo campo, e não o perde
@@ -248,10 +272,10 @@ document.addEventListener('change', async e => {
 
 addEventListener('online', () => { setSync(S.fila.length ? 'pend' : 'ok'); atualizar(); });
 addEventListener('offline', () => setSync('off'));
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { manterTela(); tick(); atualizar(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { manterTela(); tick(); atualizar(); avisar(); } });
 setInterval(() => {
   const el = $('#clk'); if (el && S.estado && S.estado.sessaoAtiva) el.textContent = minutos();
-  manterTela();
+  manterTela(); avisar();
 }, 30000);
 setInterval(() => { if (document.visibilityState === 'visible' && !S.fila.length && aba === 'evolucao') atualizar(); }, 120000);
 
@@ -266,7 +290,7 @@ async function lerHash() {
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-aplicarTema(); matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema); await abrir();
+aoDesfazer(render); aplicarTema(); matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema); await abrir();
 if (S.estado && S.estado.sessaoAtiva) aba = 'treino';
 setSync(navigator.onLine ? (S.fila.length ? 'pend' : 'ok') : 'off');
-render(); manterTela(); atualizar(); lerHash();
+render(); manterTela(); atualizar(); lerHash(); avisar();

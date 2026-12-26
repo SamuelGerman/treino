@@ -1,3 +1,4 @@
+import { agendaEm } from '../plano.js';
 import { S, uid } from '../estado.js';
 import { D, guardar, remover, gravar, lerFoto } from '../dados.js';
 import { $, esc, icone, vazio, toast, confirmar, grafico, numeros, seletor, entrada } from '../ui.js';
@@ -15,7 +16,7 @@ export function telaCorpo() {
   const de = fc.periodo === 'p' ? fc.de : fc.periodo === '0' ? '' : chaveDia(somaDias(dia(hoje), -fc.periodo)), ate = fc.periodo === 'p' && fc.ate ? fc.ate : hoje;
   const serie = entre(fc.metrica === 'magra' ? c.magra : serieMedida(D.medidas, fc.metrica), de, ate);
   const ops = [...MED, ['magra', 'Massa magra estimada (kg)']], nome = ops.find(o => o[0] === fc.metrica)[1], unidade = (/\((.+)\)/.exec(nome) || [0, 'bpm'])[1];
-  const p = S.estado && S.estado.painel, ad = p ? aderencia(p.calendario, S.estado.agenda, p.hoje, 28).pct : NaN, r = recomposicao(D.medidas, S.estado && S.estado.hist, ad, hoje);
+  const p = S.estado && S.estado.painel, ad = p ? aderencia(p.calendario, agendaEm, p.hoje, 28).pct : NaN, r = recomposicao(D.medidas, S.estado && S.estado.hist, ad, hoje);
   const metas = [[perfil.metaPeso, c.peso, 'Meta de peso', ' kg'], [perfil.metaCintura, c.cintura, 'Meta de cintura', ' cm']].filter(m => m[0] && !isNaN(m[1]));
   return `${D.medidas.length ? numeros([[val(c.peso, ' kg'), 'peso atual'], [val(c.media7, ' kg'), 'média de 7 dias'], [sinal(c.varMes) + (isNaN(c.varMes) ? '' : ' kg'), 'variação no mês'], [val(c.gordura, '%'), 'gordura corporal'], [val(magra, ' kg'), 'massa magra estimada'], [val(c.cintura, ' cm'), 'cintura']]) : ''}
   ${metas.length ? `<section class="card"><ul class="lista">${metas.map(m => `<li><span>${m[2]}: ${esc(m[0])}${m[3]}</span><b>${fmt(Math.abs(Math.round((m[1] - String(m[0]).replace(',', '.')) * 10) / 10))}${m[3]} de diferença</b></li>`).join('')}</ul></section>` : ''}
