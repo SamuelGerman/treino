@@ -1,0 +1,50 @@
+// node --test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights } from '../src/dominio.js';
+
+const est = (set, extra) => ({ sessaoId: 's1', exercicios: [{ ordem: 1, exId: 'a', exec: 'Boa', sets: [{ n: 1, kg: 20, reps: '', rir: '', ok: false, ...set }], ...extra }] });
+const serie = r => r.exercicios[0].sets[0];
+const item = { tipo: 'serie', body: { sid: 's1', ordem: 1, n: 1 } };
+
+test('num aceita vírgula e recusa vazio', () => {
+  assert.equal(num('22,5'), 22.5);
+  assert.ok(isNaN(num('')) && isNaN(num(undefined)) && isNaN(num('abc')));
+});
+test('série na fila não é desmarcada pelo servidor', () => {
+  const s = serie(mesclarEstado(est({ kg: '30', reps: '8', rir: '2', ok: true, sync: 'fila' }), est(), [item]));
+  assert.deepEqual([s.ok, s.kg, s.sync], [true, '30', 'fila']);
+});
+test('rascunho sobrevive; série confirmada usa o servidor', () => {
+  assert.equal(serie(mesclarEstado(est({ reps: '8' }), est(), [])).reps, '8');
+  assert.equal(serie(mesclarEstado(est({ kg: '30' }), est({ ok: true, kg: 25 }), [])).kg, 25);
+});
+test('correção em aberto não é desfeita', () => {
+  const s = serie(mesclarEstado(est({ kg: '35', editando: true }), est({ ok: true, kg: 30 }), []));
+  assert.deepEqual([s.ok, s.kg], [false, '35']);
+});
+test('correção recusada mantém o digitado e permite voltar ao valor da planilha', () => {
+  const s = serie(mesclarEstado(est({ kg: '35', sync: 'erro', msg: 'x' }), est({ ok: true, kg: 30, reps: 8, rir: 2 }), []));
+  assert.deepEqual([s.ok, s.kg, s.editando, s.antes.kg], [false, '35', true, 30]);
+});
+test('outra sessão ou exercício trocado descarta rascunhos', () => {
+  assert.equal(serie(mesclarEstado({ ...est({ kg: '99' }), sessaoId: 's0' }, est(), [])).kg, 20);
+  assert.equal(serie(mesclarEstado(est({ kg: '99' }), est({}, { exId: 'b' }), [])).kg, 20);
+});
+test('validarSerie', () => {
+  assert.deepEqual(validarSerie({ kg: '0', reps: '8', rir: '2' }), { kg: 0, reps: 8, rir: 2 });
+  for (const s of [{ kg: '', reps: 8, rir: 2 }, { kg: 1, reps: 8.5, rir: 2 }, { kg: 1, reps: 8, rir: 11 }]) assert.ok(validarSerie(s).erro);
+});
+test('estagnação exige 3 sessões sem superar o melhor', () => {
+  const h = (...v) => v.map((x, i) => [i, x]);
+  assert.equal(analisarForca(h(50, 60, 60, 59, 60)).estagnado, true);
+  assert.equal(analisarForca(h(50, 55, 60, 59, 58)).estagnado, false);
+  assert.equal(analisarForca(h(50)), null);
+});
+test('porSemana conta só força e corta semanas sem histórico', () => {
+  assert.deepEqual(porSemana({ '2026-12-14': 2, '2026-12-15': 1, '2026-12-22': 3 }, '2026-12-21', 13), [{ ini: '2026-12-14', forca: 1 }, { ini: '2026-12-21', forca: 1 }]);
+});
+test('insight de volume compara a mesma ficha', () => {
+  const r = insights({}, {}, {}, [{ plano: 'A', vol: 1000 }, { plano: 'B', vol: 10 }, { plano: 'A', vol: 1100 }]);
+  assert.match(r[0].txt, /Volume de A subiu 10%/);
+});

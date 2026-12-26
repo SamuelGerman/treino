@@ -1,0 +1,16 @@
+import { ls } from './estado.js';
+
+export const prefs = { tema: 'escuro', cor: 'limao', densidade: 'normal', unidade: 'kg', som: true, vibrar: true, notificar: false, descanso: '', lembrete: '18:00', ...ls.get('prefs', {}) };
+export const perfil = { nome: '', altura: '', objetivo: '', fcMax: '', metaPeso: '', metaCintura: '', kcal: '', prot: 170, agua: 2500, corrida: 5, avatar: 'limao', ...ls.get('perfil', {}) };
+export const salvarPrefs = () => { ls.set('prefs', prefs); aplicarTema(); };
+export const salvarPerfil = () => ls.set('perfil', perfil);
+export function aplicarTema() {
+  Object.assign(document.documentElement.dataset, { tema: prefs.tema, cor: prefs.cor, densidade: prefs.densidade });
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+}
+
+// A planilha e o estado guardam sempre kg; libras só na tela.
+const LB = 2.20462262;
+export const un = () => prefs.unidade;
+export const deKg = kg => prefs.unidade === 'lb' ? Math.round(kg * LB * 10) / 10 : kg;
+export const paraKg = v => prefs.unidade === 'lb' ? Math.round(v / LB * 100) / 100 : v;

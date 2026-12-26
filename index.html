@@ -2,37 +2,32 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0f172a">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#090B0F">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/icon.svg">
 <title>Training OS</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="src/estilo.css">
 </head>
 <body>
-<header id="topo">
-  <div id="titulo">Training OS</div>
-  <div id="sync" title="Sincronização">●</div>
-</header>
+<header id="topo"><h1 id="titulo">Training OS</h1><div id="sync" role="status"></div></header>
 <main id="tela"></main>
-<div id="timer" hidden>
+<section id="timer" aria-label="Timer" hidden>
   <div class="t-info"><span id="t-nome"></span><b id="t-tempo">0:00</b></div>
-  <div class="t-btns">
-    <button data-t="-15">−15</button><button data-t="15">+15</button><button id="t-parar">Pular</button>
-  </div>
   <div id="t-barra"><i></i></div>
-</div>
-<nav id="abas">
-  <button data-aba="treino" class="on">🏋️<span>Treino</span></button>
-  <button data-aba="painel">🔥<span>Painel</span></button>
-  <button data-aba="cardio">🏃<span>Cardio</span></button>
-  <button data-aba="medidas">📏<span>Medidas</span></button>
-  <button data-aba="config">⚙️<span>Ajustes</span></button>
+  <div class="t-btns"><button data-t="-15" aria-label="Tirar 15 segundos">−15 s</button><button data-t="15" aria-label="Somar 15 segundos">+15 s</button><button id="t-parar">Pular</button></div>
+</section>
+<nav id="abas" aria-label="Seções">
+  <button data-aba="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</button>
+  <button data-aba="treino"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>Treino</button>
+  <button data-aba="evolucao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-8M15 7h5v5"/></svg>Evolução</button>
+  <button data-aba="cardio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg>Cardio</button>
+  <button data-aba="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/></svg>Perfil</button>
 </nav>
-<div id="toast" hidden></div>
-<script src="app.js"></script>
-<script src="extra.js"></script>
+<div id="toast" role="status"></div>
+<script type="module" src="src/app.js"></script>
 </body>
 </html>
-

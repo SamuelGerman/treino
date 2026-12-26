@@ -1,0 +1,272 @@
+import { S, ui, ls, api, salvar, aplicar, setSync, enfileirar, atualizar, invalidar, exDe, cron, salvarCron, iniciarOffline, uid } from './estado.js';
+import { D, abrir, guardar, remover } from './dados.js';
+import { prefs, perfil, salvarPrefs, salvarPerfil, aplicarTema, un, paraKg, deKg } from './prefs.js';
+import { $, esc, toast, vibrar, confirmar, confete, sub } from './ui.js';
+import { num, fmt, plural, validarSerie, totais, completo, CONQUISTAS } from './dominio.js';
+import { comecar, parar, tick } from './timer.js';
+import { digitar } from './rascunho.js';
+import { telaInicio, amanha } from './telas/inicio.js';
+import { telaTreino, foco, bib, emOrdem, minutos, carga, passoKg, nota } from './telas/treino.js';
+import { telaEvolucao, filtro } from './telas/evolucao.js';
+import { telaCardio, form, hoje, calculo, acoes as acCardio } from './telas/cardio.js';
+import { telaPerfil, med, MED } from './telas/perfil.js';
+import { fc, carregarFotos, novaFoto, acoes as acCorpo } from './telas/corpo.js';
+import { acoes as acSaude } from './telas/saude.js';
+import { importar, acoes as acAjustes } from './telas/ajustes.js';
+import { editarPlano, adicionarEx, acoes as acPlano } from './telas/planejador.js';
+
+const TELAS = { inicio: telaInicio, treino: telaTreino, evolucao: telaEvolucao, cardio: telaCardio, perfil: telaPerfil };
+const abertos = {};
+let aba = 'inicio', sidFoco = null;
+
+function render() {
+  if (!S.cfg) aba = 'perfil';
+  document.querySelectorAll('#abas button').forEach(b => b === $(`#abas [data-aba="${aba}"]`) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const sid = S.estado && S.estado.sessaoAtiva ? S.estado.sessaoId : null;
+  if (sid !== sidFoco) { sidFoco = sid; foco.ord = foco.n = null; }
+  const k = document.activeElement && document.activeElement.dataset.k;
+  $('#tela').innerHTML = S.estado || aba === 'perfil' ? TELAS[aba]() : '<div class="esq alto"></div><div class="esq"></div><div class="esq"></div><p class="mut centro">Na primeira vez é preciso internet.</p>';
+  document.querySelectorAll('details[data-d]').forEach(d => { d.open = !!abertos[d.dataset.d]; });
+  if (k) { const el = $(`[data-k="${k}"]`); if (el) el.focus(); }
+  const sel = $('.sub [aria-pressed=true]'); if (sel) sel.parentNode.scrollLeft = sel.offsetLeft - sel.parentNode.clientWidth / 2 + sel.offsetWidth / 2;
+  if (aba === 'perfil' && sub.perfil === 'corpo') carregarFotos();
+  verificar();
+}
+function ir(a) { aba = a; render(); scrollTo(0, 0); }
+Object.assign(ui, {
+  render, toast,
+  sync() {
+    const e = $('#sync'); e.className = S.sync;
+    e.textContent = { ok: 'Sincronizado', pend: S.fila.length + ' na fila', err: 'Erro ao sincronizar', off: 'Offline' }[S.sync];
+  }
+});
+document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.d) abertos[e.target.dataset.d] = e.target.open; }, true);
+
+// ===== conquistas e resumo da sessão =====
+function verificar() {
+  const e = S.estado, p = e && e.painel; if (!p) return;
+  const ids = CONQUISTAS.filter(c => c[2](p)).map(c => c[1]), antes = ls.get('badges', null);
+  if (!antes) ls.set('badges', ids);
+  else {
+    const novas = ids.filter(x => !antes.includes(x));
+    if (novas.length) { ls.set('badges', antes.concat(novas)); toast('Nova conquista: ' + novas[0] + (novas.length > 1 ? ` e mais ${novas.length - 1}` : ''), 5000); confete(40); vibrar([80, 60, 80, 60, 200]); }
+  }
+  const snap = ls.get('snap', null);
+  if (e.sessaoAtiva) {
+    const t = totais(e.exercicios);
+    ls.set('snap', { sid: e.sessaoId, plano: e.plano, inicio: e.inicio, series: t.series, vol: t.vol, xp: p.xp, prs: p.prsTotal, nivel: p.nivel, prsNomes: e.prsSessao || [], fim: 0, data: p.hoje, min: minutos() || 1, obs: cron().obs || '',
+      sets: e.exercicios.flatMap(x => x.sets.filter(s => s.ok).map(s => ({ exId: x.exId, nome: x.nome, n: s.n, kg: num(s.kg) || 0, reps: num(s.reps) || 0, rir: num(s.rir) || 0 }))) });
+  } else if (snap && !snap.mostrado) {
+    ls.set('snap', { ...snap, mostrado: true });
+    if (snap.series > 0) resumo(snap, p);
+  }
+}
+function resumo(s, p) {
+  const dur = s.min || (s.inicio ? Math.max(1, Math.round((Date.now() - s.inicio) / 60000)) : 0), prs = Math.max(0, p.prsTotal - s.prs);
+  guardar('sessoes', { id: s.sid, data: s.data || p.hoje, plano: s.plano, series: s.series, vol: s.vol, min: dur, sets: s.sets || [], obs: s.obs || '' });
+  const d = document.createElement('dialog'); d.className = 'modal resumo';
+  d.innerHTML = `<form method="dialog"><p class="olho">Sessão concluída</p><h2>${esc(s.plano)}</h2><p class="mut">${esc(p.mensagem)}</p>
+    ${p.nivel > s.nivel ? `<p class="alvo">Você subiu para o nível ${p.nivel}: ${esc(p.titulo)}</p>` : ''}
+    <div class="numeros"><div><b class="num">${s.series}</b><span>séries</span></div><div><b class="num">${fmt(s.vol / 1000)} t</b><span>volume</span></div><div><b class="num">+${Math.max(0, p.xp - s.xp)}</b><span>XP</span></div><div><b class="num">${dur || '–'}</b><span>minutos</span></div></div>
+    ${prs ? `<p><b>${plural(prs, 'novo recorde', 'novos recordes')}</b>${s.prsNomes.length ? ': ' + esc(s.prsNomes.join(', ')) : ''}</p>` : ''}
+    <p>Sequência de ${plural(p.sequencia, 'dia', 'dias')}. Amanhã: ${esc(amanha(p))}.</p><button class="bt pri">Fechar</button></form>`;
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal(); confete(prs ? 60 : 35, d); vibrar([100, 60, 100, 60, 300]);
+}
+
+// ===== tela ligada durante o treino =====
+let wake = null;
+async function manterTela() {
+  try {
+    if (!(S.estado && S.estado.sessaoAtiva)) { if (wake) await wake.release(); return; }
+    if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wake) {
+      wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; });
+    }
+  } catch { wake = null; }
+}
+
+const serieDe = b => { const ex = exDe(Number(b.dataset.o)); return [ex, ex && ex.sets.find(x => x.n === Number(b.dataset.n))]; };
+function focar(ord, n = null) { foco.ord = ord; foco.n = n; render(); }
+function cancelarEdicao(s) { if (s.antes) Object.assign(s, s.antes); s.ok = true; delete s.editando; delete s.antes; }
+
+const ACOES = {
+  ...acCardio, ...acCorpo, ...acSaude, ...acAjustes, ...acPlano,
+  ir(b) { if (b.dataset.sub) sub[b.dataset.aba] = b.dataset.sub; ir(b.dataset.aba); },
+  sub(b) { sub[b.dataset.a] = b.dataset.v; scrollTo(0, 0); if (b.dataset.a === 'evolucao') atualizar(); },
+  async atualizar() { toast(await atualizar() ? 'Atualizado' : 'Não consegui sincronizar agora.'); render(); },
+  async carregar(b) {
+    document.querySelectorAll('[data-acao="carregar"]').forEach(x => { x.disabled = true; }); b.classList.add('carregando');
+    invalidar();
+    const plano = b.dataset.plano; let r = null;
+    try { r = await api({ action: 'carregar', plano }, 60000); } catch { /* sem conexão: tratado abaixo */ }
+    if (r && r.ok) { invalidar(); aplicar(r.estado); S.cron = {}; cron(); salvarCron(); setSync(S.fila.length ? 'pend' : 'ok'); }
+    else if (r) { toast(r.erro || 'Não carregou', 5000); return render(); }
+    else if (S.modelos[plano]) { iniciarOffline(plano); toast('Treino iniciado sem internet. Ele sobe para a planilha quando a conexão voltar.', 5000); }
+    else { toast('Sem conexão. Esta ficha ainda não foi aberta neste aparelho.', 4000); return render(); }
+    manterTela(); ir('treino');
+  },
+  focar(b) { focar(Number(b.dataset.o)); scrollTo(0, 0); },
+  'focar-serie': b => focar(Number(b.dataset.o), Number(b.dataset.n)),
+  editar(b) {
+    const [ex, s] = serieDe(b); if (!s) return;
+    ex.sets.filter(x => x.editando).forEach(cancelarEdicao);
+    s.antes = { kg: s.kg, reps: s.reps, rir: s.rir, sync: s.sync }; s.ok = false; s.editando = true;
+    salvar(); focar(ex.ordem, s.n);
+  },
+  'cancelar-edicao'(b) { const [ex, s] = serieDe(b); if (!s) return; cancelarEdicao(s); salvar(); focar(ex.ordem); },
+  passo(b) {
+    const [ex, s] = serieDe(b); if (!s) return;
+    const f = b.dataset.f, d = Number(b.dataset.d), k = f === 'kg', v = k ? deKg(num(s.kg)) : num(s[f]);
+    const ant = ex.sets.filter(x => x.ok).pop();
+    // campo vazio: o primeiro toque traz o valor da série anterior
+    const novo = isNaN(v) ? (ant ? (k ? deKg(num(ant.kg)) : num(ant[f])) : { kg: 0, reps: 8, rir: 2 }[f]) : v + d;
+    const x = Math.min(f === 'rir' ? 10 : 9999, Math.max(f === 'reps' ? 1 : 0, Math.round(novo * 100) / 100));
+    s[f] = fmt(k ? paraKg(x) : x); if (k) s.tocado = true;
+    salvar(); $('#i-' + f).value = fmt(x); vibrar(10); return false;
+  },
+  ok(b) {
+    const [ex, s] = serieDe(b); if (!s || s.ok) return;
+    const v = validarSerie(s); if (v.erro) return toast(v.erro);
+    s.ok = true; s.sync = 'fila'; delete s.editando; delete s.antes; delete s.msg;
+    const prox = ex.sets.find(x => x.n === s.n + 1); if (prox && !prox.ok && !prox.tocado) prox.kg = s.kg;
+    enfileirar('serie', { action: 'serie', sid: S.estado.sessaoId, ordem: ex.ordem, n: s.n, ...v, exec: ex.exec });
+    const alvo = { dataset: { o: ex.ordem, n: s.n } };
+    vibrar(40); if (document.activeElement) document.activeElement.blur();
+    focar(ex.ordem); toast(completo(ex) ? 'Exercício completo' : 'Série registrada', 4000, ['Desfazer', () => { ACOES.editar(alvo); }]);
+  },
+  descanso(b) { const ex = exDe(Number(b.dataset.o)); comecar([{ nome: ex ? ex.nome : 'Descanso', seg: Number(prefs.descanso) || (ex && ex.descanso) || 90 }]); },
+  ajuste(b) {
+    const ex = exDe(Number(b.dataset.o)); if (!ex) return;
+    ex.sets.forEach(s => { if (!s.ok && !s.editando) { s.kg = fmt(paraKg(Math.max(0, deKg(num(s.kg) || 0) + Number(b.dataset.s) * passoKg(ex)))); s.tocado = true; } });
+    salvar(); render();
+  },
+  exec(b) {
+    const ex = exDe(Number(b.dataset.o)); if (!ex) return;
+    ex.exec = ex.exec === 'Boa' ? 'Inadequada' : 'Boa';
+    enfileirar('exec', { action: 'execucao', sid: S.estado.sessaoId, ordem: ex.ordem, exec: ex.exec }); render();
+  },
+  async encerrar() {
+    const exs = S.estado.exercicios, falta = exs.reduce((a, e) => a + Math.max(0, e.series - e.sets.filter(s => s.ok && !s.extra).length), 0);
+    const texto = (falta ? (falta === 1 ? 'Falta 1 série. ' : `Faltam ${falta} séries. `) : '') + (S.fila.length ? `${plural(S.fila.length, 'item na fila será enviado', 'itens na fila serão enviados')} antes.` : 'O resumo aparece em seguida.');
+    if (!await confirmar('Encerrar a sessão?', texto, 'Encerrar')) return;
+    exs.forEach(e => e.sets.filter(s => s.editando).forEach(cancelarEdicao));
+    parar(); enfileirar('encerrar', { action: 'encerrar', sid: S.estado.sessaoId, obs: cron().obs || '' }); render();
+  },
+  mes(b) { filtro.mes += Number(b.dataset.d); render(); },
+  pausar() {
+    const c = cron(); if (c.desde) { c.pausado = (c.pausado || 0) + Date.now() - c.desde; c.desde = 0; } else { c.desde = Date.now(); parar(); }
+    salvarCron(); scrollTo(0, 0);
+  },
+  reordenar(b) {
+    const o = emOrdem().map(e => e.ordem), v = Number(b.dataset.o), i = o.indexOf(v); o.splice(i, 1); o.splice(i + Number(b.dataset.d), 0, v);
+    cron().ordem = o; foco.ord = v; salvarCron();
+  },
+  'salvar-cardio'() { if (acCardio['salvar-cardio']()) ir('inicio'); return false; },
+  'salvar-med'() {
+    const d = {}; MED.forEach(([k]) => { const n = num(med.v[k]); if (!isNaN(n)) d[k] = n; });
+    if (!Object.keys(d).length) return toast('Preencha pelo menos uma medida.');
+    d.obs = med.v.obs || ''; d.data = hoje(); med.v = {}; ls.set('medForm', med.v);
+    const data = d.data || new Date().toLocaleDateString('sv');
+    guardar('medidas', { ...D.medidas.find(x => x.id === data), ...d, id: data, data });
+    enfileirar('medidas', { action: 'medidas', cid: uid(), dados: d }); toast('Medidas registradas');
+  },
+  reenviar(b) { const [f] = S.falhas.splice(Number(b.dataset.i), 1); if (f) enfileirar(f.tipo, f.body); render(); },
+  async descartar(b) {
+    const f = S.falhas[Number(b.dataset.i)];
+    if (f && await confirmar('Descartar registro?', 'Ele não foi salvo na planilha.', 'Descartar')) { S.falhas = S.falhas.filter(x => x !== f); salvar(); render(); }
+  },
+  async 'salvar-cfg'(b) {
+    const nova = { url: $('#c-url').value.trim(), token: $('#c-tok').value.trim() };
+    b.disabled = true;
+    try {
+      const r = await api({ action: 'ping' }, 20000, nova);
+      if (r.ok) { S.cfg = nova; ls.set('cfg', nova); toast('Conectado'); await atualizar(); return ir('inicio'); }
+      toast('Recusado: ' + (r.erro || 'token inválido'), 4000);
+    } catch { toast('Não consegui conectar. Confira a URL.', 4000); }
+    b.disabled = false;
+  },
+  async 'limpar-cache'() {
+    const n = S.fila.length + S.falhas.length;
+    if (!await confirmar('Limpar dados locais?', n ? `${plural(n, 'registro ainda não enviado será perdido', 'registros ainda não enviados serão perdidos')}.` : 'A planilha não é alterada; os dados são baixados de novo.', 'Limpar')) return;
+    invalidar(); S.fila = []; S.falhas = []; S.estado = null; salvar(); render(); atualizar();
+  }
+};
+
+const SEM_RENDER = new Set(['ok', 'editar', 'focar', 'focar-serie', 'cancelar-edicao', 'ir', 'carregar', 'salvar-cfg', 'descanso', 'csv', 'lembretes', 'backup', 'pl-copiar']);
+document.addEventListener('click', e => {
+  const n = e.target.closest('#abas button'); if (n) { ir(n.dataset.aba); if (aba === 'evolucao') atualizar(); return; }
+  const b = e.target.closest('[data-acao]'); if (!b) return;
+  // toda ação redesenha a tela ao terminar, menos as que devolvem false
+  Promise.resolve(ACOES[b.dataset.acao](b)).then(r => { if (r !== false && !SEM_RENDER.has(b.dataset.acao)) render(); });
+});
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.mf) { med.v[d.mf] = t.value; ls.set('medForm', med.v); }
+  else if (d.cf) {
+    form.v[d.cf] = t.value; ls.set('cardioForm', form.v);
+    if (t.type === 'radio') { render(); $('[data-cf="tipo"]:checked').focus(); }
+    else if ($('#c-calc')) $('#c-calc').textContent = calculo();
+  } else if (d.r) digitar(d.r, t.value);
+  else if (d.perfil) { perfil[d.perfil] = t.value; salvarPerfil(); }
+  else if (d.nota) salvarNota(d.nota, t.value);
+  else if ('notaSessao' in d) { cron().obs = t.value; salvarCron(); }
+  else if (d.f) { const [, s] = serieDe(t); if (s) { const v = num(t.value); s[d.f] = d.f === 'kg' && un() === 'lb' && !isNaN(v) ? fmt(paraKg(v)) : t.value; if (d.f === 'kg') s.tocado = true; salvar(); } }
+});
+const salvarNota = (id, txt) => txt.trim() ? guardar('notas', { id, txt }) : remover('notas', id);
+document.addEventListener('focusin', e => { if (e.target.matches('.passo input')) e.target.select(); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('label.bt')) { e.preventDefault(); $('input', e.target).click(); } });
+async function mudarPref(t) {
+  const k = t.dataset.pref; prefs[k] = t.type === 'checkbox' ? t.checked : t.value;
+  if (k === 'notificar' && t.checked) {
+    const r = 'Notification' in window ? await Notification.requestPermission() : 'denied';
+    if (r !== 'granted') { prefs.notificar = false; toast('Notificações bloqueadas neste navegador.'); }
+  }
+  salvarPrefs();
+}
+document.addEventListener('change', async e => {
+  const t = e.target, d = t.dataset, id = t.id, texto = t.tagName !== 'SELECT' && !['checkbox', 'file', 'date'].includes(t.type);
+  if (id === 'f-ex') filtro.ex = t.value;
+  else if (id === 'f-tipo') filtro.tipo = t.value;
+  else if (id === 'f-rel') filtro.rel = t.value;
+  else if (id === 'bib-grupo') bib.grupo = t.value;
+  else if (id === 'pl-add') { if (t.value) adicionarEx(t.value); }
+  else if (d.fc) fc[d.fc] = t.value;
+  else if (d.pl) editarPlano(t);
+  else if (d.pref) await mudarPref(t);
+  else if (id === 'foto-nova') { if (t.files[0]) await novaFoto(t.files[0]); }
+  else if (id === 'importar') await importar([...t.files]);
+  else if (id === 'trocar' && t.value) {
+    const ex = exDe(Number(d.o)), nome = t.value; if (!ex) return;
+    if (ex.sets.some(s => s.ok)) { toast('Já há séries registradas neste exercício.'); t.value = ''; return; }
+    foco.ord = ex.ordem; enfileirar('trocar', { action: 'trocar', sid: S.estado.sessaoId, ordem: ex.ordem, nome }); toast('Trocando por ' + nome); t.blur(); return;
+  } else if (!d.cf && !d.perfil) return;
+  // redesenhar após um campo de texto trocaria o botão no meio do toque
+  if (texto) return;
+  // adia para o foco já ter ido ao próximo campo, e não o perde
+  setTimeout(() => { const f = document.activeElement && document.activeElement.id; render(); if (f) { const el = document.getElementById(f); if (el) el.focus(); } });
+});
+
+addEventListener('online', () => { setSync(S.fila.length ? 'pend' : 'ok'); atualizar(); });
+addEventListener('offline', () => setSync('off'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { manterTela(); tick(); atualizar(); } });
+setInterval(() => {
+  const el = $('#clk'); if (el && S.estado && S.estado.sessaoAtiva) el.textContent = minutos();
+  manterTela();
+}, 30000);
+setInterval(() => { if (document.visibilityState === 'visible' && !S.fila.length && aba === 'evolucao') atualizar(); }, 120000);
+
+// Link de configuração: #url=...&token=...
+async function lerHash() {
+  const p = new URLSearchParams(location.hash.slice(1)), nova = { url: p.get('url'), token: p.get('token') };
+  if (!nova.url || !nova.token) return;
+  history.replaceState(null, '', location.pathname);
+  const mudou = S.cfg && (S.cfg.url !== nova.url || S.cfg.token !== nova.token);
+  if (mudou && !await confirmar('Trocar a planilha conectada?', 'Este link envia seus registros para outro endereço: ' + nova.url, 'Trocar')) return;
+  S.cfg = nova; ls.set('cfg', nova); aba = 'inicio'; render(); atualizar();
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+aplicarTema(); matchMedia('(prefers-color-scheme: light)').addEventListener('change', aplicarTema); await abrir();
+if (S.estado && S.estado.sessaoAtiva) aba = 'treino';
+setSync(navigator.onLine ? (S.fila.length ? 'pend' : 'ok') : 'off');
+render(); manterTela(); atualizar(); lerHash();
