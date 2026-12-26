@@ -132,3 +132,7 @@ textarea.t{resize:vertical}a.link{display:inline-flex;align-items:center;padding
 label.bt{cursor:pointer;position:relative}label.bt:focus-within{outline:2px solid var(--ac);outline-offset:2px}
 #toast button{margin-left:12px;padding:8px;border:0;background:none;color:inherit;text-decoration:underline;font-weight:700}
 @media (prefers-reduced-motion:reduce){*,::after{animation:none!important;transition:none!important}}
+.dias{display:flex;gap:6px}.dias label{flex:1;position:relative}.dias input{position:absolute;opacity:0}.dias span{display:grid;place-items:center;min-height:44px;border-radius:10px;background:var(--alto);font-weight:600;font-size:14px}.dias :checked+span{background:var(--ac);color:var(--ac-tx)}.dias :focus-visible+span{outline:2px solid var(--tx);outline-offset:2px}
+.semanal li>div,.coach li>div{flex:1;min-width:0}.semanal .meta,.coach .meta{margin:0 0 4px;gap:12px}.semanal .mut{font-weight:400}.coach .num{flex:none}.semanal .f{margin-top:4px}
+.dica-coach{margin-top:6px}.ac-subir{color:var(--ok)}.ac-reduzir,.ac-deload{color:var(--warn)}
+.lemb .liga input{appearance:auto;width:24px;height:24px;accent-color:var(--forca);background:none}.lemb .liga input::after{content:none}.lemb .ok span{color:var(--mut);text-decoration:line-through}

@@ -3,7 +3,7 @@ import { D, gravar, lerFoto } from '../dados.js';
 import { esc, toast, confirmar, entrada, seletor, baixar } from '../ui.js';
 import { plural, chaveDia } from '../dominio.js';
 import { prefs, perfil, salvarPrefs, salvarPerfil } from '../prefs.js';
-import { csv, daPlanilha, unir, ics } from '../analise.js';
+import { csv, daPlanilha, unir } from '../analise.js';
 
 const NOMES = { serie: 'Série', cardio: 'Cardio', medidas: 'Medidas', exec: 'Execução', trocar: 'Troca de exercício' };
 export function telaAjustes() {
@@ -16,9 +16,8 @@ export function telaAjustes() {
   <section class="card"><h3>Perfil</h3>${p('nome', 'Nome')}${p('objetivo', 'Objetivo')}<div class="lado">${p('altura', 'Altura (cm)', num)}${p('fcMax', 'FC máxima (bpm)', num)}</div>${seletor('p-avatar', 'Cor do avatar', [['limao', 'Limão'], ['azul', 'Azul'], ['laranja', 'Laranja'], ['rosa', 'Rosa']], perfil.avatar, 'data-perfil="avatar"')}</section>
   <section class="card"><h3>Metas</h3><div class="duas">${p('metaPeso', 'Peso (kg)', num)}${p('metaCintura', 'Cintura (cm)', num)}${p('prot', 'Proteína (g/dia)', num)}${p('kcal', 'Calorias (kcal/dia)', num)}${p('agua', 'Água (ml/dia)', num)}${seletor('p-corrida', 'Corrida contínua', [[5, '5 km'], [10, '10 km']], perfil.corrida, 'data-perfil="corrida"')}</div><p class="mut">As metas de treinos e cardio por semana vêm da planilha.</p></section>
   <section class="card"><h3>Aparência</h3><div class="duas">${pf('tema', 'Tema', [['escuro', 'Escuro'], ['claro', 'Claro'], ['sistema', 'Do sistema']])}${pf('cor', 'Cor', [['limao', 'Limão'], ['azul', 'Azul'], ['laranja', 'Laranja']])}${pf('densidade', 'Densidade', [['normal', 'Confortável'], ['compacta', 'Compacta']])}${pf('unidade', 'Unidade de carga', [['kg', 'Quilos (kg)'], ['lb', 'Libras (lb)']])}</div>${prefs.unidade === 'lb' ? '<p class="mut">A planilha continua em kg. Textos de meta e última sessão, que vêm dela, aparecem em kg.</p>' : ''}</section>
-  <section class="card"><h3>Timer, sons e lembretes</h3>${pf('descanso', 'Descanso', [['', 'O da ficha'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [120, '2 min'], [180, '3 min']])}${liga('som', 'Sons')}${liga('vibrar', 'Vibração')}${liga('notificar', 'Notificar o fim do timer')}
-    ${entrada('pf-lembrete', 'Horário do lembrete de treino', prefs.lembrete, 'type="time" data-pref="lembrete"')}<button class="bt" data-acao="lembretes">Baixar lembretes para a agenda</button><p class="mut">Gera um arquivo .ics com seus dias de treino. O app não envia alertas quando está fechado.</p></section>
-  <section class="card"><h3>Dados</h3><p class="mut">Fotos, nutrição, recuperação, planos e notas existem só neste aparelho. Faça backup de vez em quando.</p>
+  <section class="card"><h3>Timer, sons e lembretes</h3>${pf('descanso', 'Descanso', [['', 'O da ficha'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [120, '2 min'], [180, '3 min']])}${liga('som', 'Sons')}${liga('vibrar', 'Vibração')}${liga('notificar', 'Notificar o fim do timer')}<button class="bt" data-acao="ir" data-aba="perfil" data-sub="lembretes">Lembretes de treino, suplementos e refeições</button></section>
+  <section class="card"><h3>Dados</h3><p class="mut">Fotos, nutrição, recuperação, planos, notas, lembretes e mudanças da semana existem só neste aparelho. Faça backup de vez em quando.</p>
     <button class="bt pri" data-acao="backup">Baixar backup</button><label class="bt" tabindex="0">Restaurar backup ou importar CSV<input type="file" id="importar" accept=".json,.csv" multiple class="so-leitor"></label>
     <p class="mut">Para trazer o histórico antigo, baixe em CSV as abas DB_SESSOES, DB_SERIES, DB_CARDIO e DB_MEDIDAS da planilha e importe aqui.</p>
     ${seletor('csv-col', 'Exportar em CSV', Object.keys(CSV), '')}<button class="bt" data-acao="csv">Baixar CSV</button></section>` : ''}
@@ -31,7 +30,7 @@ export function telaAjustes() {
 
 const CSV = {
   'Sessões': ['sessoes', [['data', 'data'], ['plano', 'plano'], ['series', 'series'], ['volume_kg', 'vol'], ['duracao_min', 'min'], ['observacao', 'obs']]],
-  'Séries': ['series', [['data', 'data'], ['plano', 'plano'], ['exercicio', 'nome'], ['serie', 'n'], ['kg', 'kg'], ['reps', 'reps'], ['rir', 'rir']]],
+  'Séries': ['series', [['data', 'data'], ['plano', 'plano'], ['exercicio', 'nome'], ['serie', 'n'], ['kg', 'kg'], ['reps', 'reps'], ['rir', 'rir'], ['no_lugar_de', 'noLugarDe']]],
   Cardio: ['cardio', [['data', 'data'], ['tipo', 'tipo'], ['equipamento', 'equip'], ['duracao_min', 'duracao'], ['distancia_km', 'distancia'], ['continua_km', 'continua'], ['fc_media', 'fcMedia'], ['fc_max', 'fcMax'], ['rpe', 'rpe'], ['calorias', 'kcal'], ['observacao', 'obs']]],
   Medidas: ['medidas', ['data', 'peso', 'gordura', 'peito', 'cintura', 'quadril', 'bracoD', 'bracoE', 'coxaD', 'coxaE', 'panturrilha', 'fcRepouso', 'obs'].map(k => [k, k])],
   'Recuperação': ['recuperacao', ['data', 'horas', 'qualidade', 'fadiga', 'dor', 'motivacao', 'percepcao', 'fc'].map(k => [k, k])],
@@ -69,7 +68,6 @@ export const acoes = {
     if (!l.length) return toast('Nada para exportar em ' + n + '.');
     baixar(`training-os-${k}.csv`, csv(cols, l), 'text/csv');
   },
-  lembretes() { const a = S.estado && S.estado.agenda; if (!a || !a.length) return toast('Agenda ainda não carregada.'); baixar('treinos.ics', ics(a, prefs.lembrete || '18:00', chaveDia(new Date())), 'text/calendar'); },
   async desconectar() {
     if (S.fila.length) return toast('Há itens na fila. Sincronize antes de desconectar.');
     if (await confirmar('Desconectar este aparelho?', 'O endereço e o token serão apagados daqui. Guarde-os para conectar de novo.', 'Desconectar')) { S.cfg = null; ls.set('cfg', null); }

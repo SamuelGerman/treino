@@ -2,7 +2,7 @@
 // cfg, estado e fila continuam em localStorage: a gravação síncrona garante a fila mesmo se o app fechar em seguida.
 import { ui } from './estado.js';
 
-export const D = { sessoes: [], cardio: [], medidas: [], fotos: [], recuperacao: [], nutricao: [], favoritos: [], planos: [], notas: [] };
+export const D = { sessoes: [], cardio: [], medidas: [], fotos: [], recuperacao: [], nutricao: [], favoritos: [], planos: [], notas: [], ajustes: [], lembretes: [], marcas: [] };
 let db = null;
 const pedir = r => new Promise((ok, erro) => { r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); });
 const loja = modo => db.transaction('kv', modo).objectStore('kv');

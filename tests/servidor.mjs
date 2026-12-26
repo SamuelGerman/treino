@@ -3,13 +3,14 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 const RAIZ = path.resolve(process.argv[2] || '.'), T = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' };
 const k = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const now = new Date(), seg = new Date(now); seg.setDate(seg.getDate() - (seg.getDay() + 6) % 7);
-const cal = {}; for (let i = 1; i < 60; i++) { const d = new Date(now); d.setDate(d.getDate() - i); const f = [0, 2, 1, 2, 0, 3, 1][d.getDay()]; if (f) cal[k(d)] = f; }
-const mk = (ordem, exId, nome, n, kg) => ({ ordem, exId, nome, titulo: nome, prescricao: n + ' × 8 a 12, RIR 2', anterior: 'Última: ' + kg + ' kg × 10, 10, 9', meta: 'Meta: ' + kg + ' kg × 11', series: n, descanso: 90, incr: 2.5, exec: 'Boa', sets: [...Array(n + 1)].map((_, i) => ({ n: i + 1, kg: i < n ? kg : '', reps: '', rir: '', ok: false, extra: i === n })) });
+const cal = {}; for (let i = 2; i < 60; i++) { const d = new Date(now); d.setDate(d.getDate() - i); const f = [0, 2, 1, 2, 0, 3, 1][d.getDay()]; if (f) cal[k(d)] = f; }
+const mk = (ordem, exId, nome, n, kg) => ({ ordem, exId, nome, titulo: nome, prescricao: n + ' × 8–12 · RIR 1–2 · Descanso 90 s', anterior: 'Anterior: ' + kg + ' kg · 12/12/12 · RIR 2/2/2', meta: 'Próxima sessão: ' + (kg + 2.5) + ' kg · buscar 8 reps', series: n, descanso: 90, incr: 2.5, exec: 'Boa', sets: [...Array(n + 1)].map((_, i) => ({ n: i + 1, kg: i < n ? kg : '', reps: '', rir: '', ok: false, extra: i === n })) });
 const h = (...v) => v.map((x, i) => [k(new Date(now - (v.length - i) * 7 * 864e5)), x]);
 const E = { hoje: k(now), sessaoAtiva: false, sessaoId: null, planos: ['Superior A', 'Inferior A', 'Superior B', 'Inferior B'], catalogo: ['Supino Inclinado Halter', 'Crucifixo Polia', 'Supino Máquina'], exercicios: [], prsSessao: [],
   agenda: ['Superior A', 'Descanso', 'Inferior A', 'Descanso', 'Superior B', 'Inferior B', 'Descanso'].map((m, i) => ({ musculacao: m, cardio: i % 2 ? 'Zona 2 30 min' : '-' })), cardioHoje: { tipo: 'HIIT', duracao: 25, texto: 'HIIT 8 × 30/90' },
   hist: { EX007: h(70, 72, 74.5, 76, 79), EX029: h(60, 66, 65, 64, 65.5) },
   painel: { hoje: k(now), inicioSemana: k(seg), planoHoje: 'Superior A', cardioPlanoHoje: 'Zona 2 30 min', musculacaoHoje: false, cardioHoje: false, sequencia: 4, sequenciaViva: true, recorde: 9, semanasMeta: 3, mensagem: 'Bom ritmo.', sessoesSemana: 2, metaSessoes: 4, cardioSemana: 55, metaCardio: 120, nivel: 4, titulo: 'Constante', xp: 1430, xpInicioNivel: 1200, xpProximoNivel: 1700, sessoesTotal: 31, seriesTotal: 540, volumeTotal: 182400, prsTotal: 6, cardioMin: 700, aumentos: [{ exercicio: 'Supino reto', de: 60, para: 62.5 }], calendario: cal } };
+E.painel.planoHoje = E.agenda[(now.getDay() + 6) % 7].musculacao; E.painel.cardioPlanoHoje = E.agenda[(now.getDay() + 6) % 7].cardio;
 const log = []; let atraso = 0, recusa = '';
 function agir(b) {
   if (b.sid && b.sid !== E.sessaoId) return { ok: false, erro: 'Sessão não encontrada.' };

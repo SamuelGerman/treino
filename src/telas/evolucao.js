@@ -6,6 +6,7 @@ import { infoEx } from '../catalogo.js';
 import { listaMissoes, minhasMissoes } from './inicio.js';
 import { volumeSemanal, seriesPorGrupo, recordes, aderencia, resumoPeriodo, insightsExtra, normalAgenda, segunda } from '../analise.js';
 import { fmt, plural, dia, chaveDia, somaDias, diaSemana, analisarForca, porSemana, insights, CONQUISTAS } from '../dominio.js';
+import { agendaEm } from '../plano.js';
 import { graficoForca, rotuloHist } from './treino.js';
 
 export const filtro = { ex: null, mes: 0, tipo: '3', rel: 'semana' };
@@ -29,7 +30,7 @@ function calendario(p) {
   const fim = new Date(m.getFullYear(), m.getMonth() + 1, 0, 12), pri = Object.keys(cal).sort()[0], mesK = chaveDia(m).slice(0, 7);
   let cel = '<i></i>'.repeat(diaSemana(m)), forcaD = 0, cardioD = 0;
   for (let d = m; d <= fim; d = somaDias(d, 1)) {
-    const k = chaveDia(d), f = (cal[k] || 0) & filtro.tipo, a = (S.estado.agenda || [])[diaSemana(d)] || {}, pl = (normalAgenda(a.musculacao) ? 2 : 0) | (normalAgenda(a.cardio) ? 1 : 0), falta = pl & filtro.tipo & ~f && !(pri && k < pri); if (f & 2) forcaD++; if (f & 1) cardioD++;
+    const k = chaveDia(d), f = (cal[k] || 0) & filtro.tipo, a = agendaEm(k), pl = (normalAgenda(a.musculacao) ? 2 : 0) | (normalAgenda(a.cardio) ? 1 : 0), falta = pl & filtro.tipo & ~f && !(pri && k < pri); if (f & 2) forcaD++; if (f & 1) cardioD++;
     cel += `<span class="c${f} ${k === p.hoje ? 'hoje' : ''} ${k > p.hoje ? 'fut' : ''} ${falta ? 'pl' : ''}" role="img" aria-label="${d.getDate()}: ${['sem registro', 'cardio', 'força', 'força e cardio'][f]}${falta ? ', planejado: ' + ['', 'cardio', 'força', 'força e cardio'][pl & filtro.tipo] : ''}">${d.getDate()}</span>`;
   }
   return `${seletor('f-tipo', 'Mostrar', [['3', 'Força e cardio'], ['2', 'Só força'], ['1', 'Só cardio']], filtro.tipo)}<div class="mes"><button class="bi" data-acao="mes" data-d="-1" aria-label="Mês anterior" ${pri && pri.slice(0, 7) < mesK ? '' : 'disabled'}>${icone('voltar')}</button><b>${m.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="bi" data-acao="mes" data-d="1" aria-label="Próximo mês" ${filtro.mes < 0 ? '' : 'disabled'}>${icone('ir')}</button></div>
@@ -44,7 +45,7 @@ export function telaEvolucao() {
 }
 function resumo(p) {
   const n = nomes(), e = S.estado, ins = insights(p, e.hist, n, []).concat(insightsExtra({ hist: e.hist, nomes: n, sessoes: D.sessoes, cal: p.calendario, hoje: p.hoje })).sort((a, b) => (b.tom === 'atencao') - (a.tom === 'atencao')).slice(0, 6);
-  const sem = porSemana(p.calendario || {}, p.inicioSemana, 13), vol = volumeSemanal(D.sessoes, p.hoje, 12), ad = aderencia(p.calendario, e.agenda, p.hoje, 28), ic = { bom: 'sobe', atencao: 'alerta', neutro: 'info' };
+  const sem = porSemana(p.calendario || {}, p.inicioSemana, 13), vol = volumeSemanal(D.sessoes, p.hoje, 12), ad = aderencia(p.calendario, agendaEm, p.hoje, 28), ic = { bom: 'sobe', atencao: 'alerta', neutro: 'info' };
   return `<section class="card"><h3>Plano cumprido em 4 semanas</h3>${isNaN(ad.pct) ? '<p class="mut">Ainda sem dias suficientes.</p>' : `<div class="destaque"><b class="num">${Math.round(ad.pct)}%</b><span class="mut">${ad.feito} de ${ad.plan} atividades planejadas</span></div>${barra(ad.pct, 100, 'Plano cumprido')}`}</section>
   ${numeros([[p.sessoesTotal, 'sessões'], [p.seriesTotal, 'séries'], [fmt(p.volumeTotal / 1000) + ' t', 'volume total'], [p.prsTotal, 'recordes']])}
   ${ins.length ? `<section class="card"><h3>O que os dados mostram</h3><ul class="ins">${ins.map(x => `<li class="${x.tom}">${icone(ic[x.tom])}<span>${esc(x.txt)}</span></li>`).join('')}</ul></section>` : ''}
@@ -53,7 +54,7 @@ function resumo(p) {
   <button class="bt" data-acao="atualizar">Atualizar dados</button>`;
 }
 function telaForca(p) {
-  const rs = recordes(S.estado.hist, nomes()).slice(0, 10), g = seriesPorGrupo(D.sessoes.filter(s => s.data >= chaveDia(somaDias(dia(p.hoje), -27))), x => (infoEx(x.exId, x.nome) || {}).grupo), mx = g.length ? g[0][1] : 0;
+  const rs = recordes(S.estado.hist, nomes()).slice(0, 10), g = seriesPorGrupo(D.sessoes.filter(s => s.data >= chaveDia(somaDias(dia(p.hoje), -27))), x => x.grupo || (infoEx(x.exId, x.nome) || {}).grupo), mx = g.length ? g[0][1] : 0;
   return `<section class="card"><h3>Força por exercício</h3>${forca()}</section>
   <section class="card"><h3>Próximos aumentos de carga</h3>${p.aumentos && p.aumentos.length ? `<ul class="lista">${p.aumentos.map(a => `<li><span>${esc(a.exercicio)}</span><b>${kg(a.de)} para ${kg(a.para)} ${un()}</b></li>`).join('')}</ul>` : '<p class="mut">Nenhum exercício atingiu o critério de aumento.</p>'}</section>
   ${g.length ? `<section class="card"><h3>Séries por grupo em 4 semanas</h3>${g.map(([n, v]) => `<div class="meta"><span>${esc(n)}</span><b>${v}</b></div>${barra(v, mx, n)}`).join('')}</section>` : ''}
