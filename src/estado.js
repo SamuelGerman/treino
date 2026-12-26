@@ -21,7 +21,8 @@ export const S = {
 };
 
 // app.js preenche; evita dependência circular com a interface
-export const ui = { render() {}, sync() {}, toast() {} };
+// local: responde no lugar do Apps Script quando não há planilha conectada (src/local.js)
+export const ui = { render() {}, sync() {}, toast() {}, local: null };
 const digitando = () => { const e = document.activeElement; return e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(radio|checkbox|file)$/.test(e.type); };
 const renderSeLivre = () => { if (!digitando()) ui.render(); };
 
@@ -33,7 +34,7 @@ export function setSync(s) { S.sync = s; ui.sync(); }
 const falhaDeRede = () => setSync(navigator.onLine ? 'err' : 'off');
 
 export async function api(corpo, ms, cfg = S.cfg) {
-  if (!cfg) throw new Error('sem_config');
+  if (!cfg) { if (ui.local) return ui.local(corpo); throw new Error('sem_config'); }
   const ctl = new AbortController(), h = setTimeout(() => ctl.abort(), ms || 30000);
   try {
     const r = await fetch(cfg.url, { method: 'POST', body: JSON.stringify({ token: cfg.token, ...corpo }), signal: ctl.signal, redirect: 'follow' });
@@ -45,7 +46,7 @@ export function aplicar(novo) {
   S.estado = mesclarEstado(S.estado, novo, S.fila);
   (novo.exercicios || []).forEach(e => { if (e.exId != null) S.nomes[e.exId] = e.nome; });
   ls.set('nomes', S.nomes);
-  if (novo.sessaoAtiva && novo.plano && novo.exercicios.length) {
+  if (S.cfg && novo.sessaoAtiva && novo.plano && novo.exercicios.length) {
     // exercício trocado só hoje não muda a ficha guardada
     const subs = S.cron.sid === novo.sessaoId && S.cron.subs || {}, antes = S.modelos[novo.plano] || [];
     S.modelos[novo.plano] = novo.exercicios.map(e => subs[e.ordem] && !subs[e.ordem].local && antes.find(x => x.ordem === e.ordem) || ({ ...e, sets: e.sets.map(s => ({ n: s.n, extra: s.extra, kg: s.kg, reps: '', rir: '', ok: false })) }));
@@ -103,7 +104,7 @@ async function puxar() {
 
 let enviando = false;
 export async function drenar() {
-  if (enviando || !S.cfg) return;
+  if (enviando) return;
   enviando = true;
   try {
     do {
@@ -137,7 +138,6 @@ export function enfileirar(tipo, body) {
   invalidar(); S.fila.push({ id: uid(), tipo, body }); salvar(); setSync('pend'); drenar();
 }
 export async function atualizar() {
-  if (!S.cfg) return false;
   if (S.fila.length) { await drenar(); return !S.fila.length; }
   return puxar();
 }

@@ -58,3 +58,22 @@ test('importa abas da planilha e une sem duplicar', () => {
 test('TSV da aba PLANOS', () => {
   assert.equal(A.planoTsv({ itens: [{ nome: 'Supino', series: 3, repsMin: 4, repsMax: 6, rirMin: 2, rirMax: 2, descanso: 150, incr: 2.5 }] }), '1\tSupino\t3\t4\t6\t2\t2\t150\t2,5');
 });
+test('aba PLANOS: agenda, fichas e atualização com versão', () => {
+  const r = A.daPlanilha('PLANOS,,,,,,,,\n"Edite; aqui",,,,,,,,\nAGENDA SEMANAL,,,,,,,,\nDia,Musculação,Cardio,Observação,,,,,\n' + ['Upper A,-,Noite', 'Descanso,HIIT,', ',,', ',,', ',,', ',,', ',,'].map((x, i) => `Dia ${i},${x},,,,,`).join('\n')
+    + '\n,,,,,,,,\nUPPER A · força,,,,,,,,\n#,Exercício,Séries,,,,,,\n1,Supino Máquina,3,8,12,1,2,120,"2,5"\n2,,,,,,,,\nPERNA NOVA,,,,,,,,\n#,Exercício,,,,,,,\n1,Mesa Flexora,3,10,15,1,2,90,5\n');
+  assert.deepEqual(r.agenda[0], { musculacao: 'Upper A', cardio: '-', obs: 'Noite' }); assert.equal(r.agenda[2].musculacao, 'Descanso');
+  assert.deepEqual(r.planos.map(p => [p.nome, p.itens.length]), [['Upper A', 1], ['Perna Nova', 1]]); assert.equal(r.planos[0].itens[0].incr, 2.5);
+  const a = A.unirFichas([], r.planos); assert.equal(A.unirFichas(a, r.planos)[0], a[0]);
+  const b = A.unirFichas(a, [{ nome: 'upper a', itens: [] }]); assert.equal(b.length, 2); assert.equal(b[0].versoes[0].itens.length, 1);
+});
+test('séries da planilha completam as do aparelho sem apagar as que só existem aqui', () => {
+  const s = A.daPlanilha('set_id,vigente,session_id,data,plano,ordem,exercise_id,exercicio,serie_n,kg,reps,rir,execucao,pr\nx,TRUE,S1,15/12/2026,A,1,E1,Supino,2,20,5,2,Inadequada,FALSE\ny,TRUE,S1,15/12/2026,A,1,E1,Supino,1,10,5,2,Boa,TRUE').sessoes;
+  assert.deepEqual(s[0].sets.map(x => [x.n, x.pr, x.exec]), [[1, true, undefined], [2, false, 'Inadequada']]);
+  const at = [{ id: 'S1', data: '2026-12-15', series: 2, vol: 80, sets: [{ exId: 'E1', n: 1, kg: 10, reps: 5, noLugarDe: 'Z' }, { exId: 'livre:x', n: 101, kg: 3, reps: 10 }] }];
+  const m = A.unir('sessoes', at, s)[0]; assert.deepEqual([m.series, m.vol, m.sets[0].noLugarDe, m.sets[0].pr], [3, 180, 'Z', true]);
+  assert.deepEqual(A.unir('sessoes', [m], s)[0], m);
+});
+test('dois cardios iguais no mesmo dia continuam dois', () => {
+  const c = id => ({ id, data: 'd', tipo: 'Z', duracao: 30 }), um = A.unir('cardio', [c('a')], [c('C1'), c('C2')]);
+  assert.equal(um.length, 2); assert.equal(A.unir('cardio', um, [c('C1'), c('C2')]).length, 2);
+});

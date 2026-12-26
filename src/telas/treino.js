@@ -26,7 +26,7 @@ export function exAtual() {
 export const serieAtual = ex => { const l = todas(ex), t = subDe(ex); return l.find(s => s.n === foco.n && !s.ok) || l.find(s => !s.ok && s.editando) || (pronto(ex) ? undefined : l.find(s => !s.ok && !s.extra && (!t || !t.local || s.sub))); };
 // Sugestão do Coach para as séries que faltam: ajuste pela última série feita ou, antes da primeira, a progressão
 export function coachAgora(ex) {
-  if (subDe(ex)) return null;
+  if (S.cfg && subDe(ex)) return null;
   const feitasL = ex.sets.filter(s => s.ok), abertas = ex.sets.filter(s => !s.ok && !s.extra && !s.editando), u = feitasL[feitasL.length - 1];
   if (!abertas.length) return null;
   const d = u ? (abertas[0].tocado ? null : entreSeries(u, faixaHoje(ex), incrDe(ex))) : sugestao(ex, true); if (!d) return null;
@@ -81,8 +81,8 @@ function serieHtml(ex, s, ativa) {
 
 function fichas() {
   const e = S.estado, hoje = e.painel && !e.painel.musculacaoHoje && agendaEm(hojeK()).musculacao, planos = e.planos || [];
-  if (!planos.length) return `<section class="card">${vazio('halter', 'Nenhuma ficha encontrada', 'Cadastre os treinos na planilha e atualize.')}</section>`;
-  return `<div class="fichas">${planos.map(p => `<button class="ficha ${p === hoje ? 'hoje' : ''}" data-acao="carregar" data-plano="${esc(p)}"><span><b>${esc(p)}</b>${p === hoje ? '<small>Programado para hoje</small>' : ''}${S.modelos[p] ? '<small class="mut">Disponível sem internet</small>' : ''}</span>${icone('ir')}</button>`).join('')}</div>`;
+  if (!planos.length) return `<section class="card">${vazio('halter', 'Nenhuma ficha encontrada', S.cfg ? 'Cadastre os treinos na planilha e atualize.' : 'Monte a primeira no Planejador.')}${S.cfg ? '' : '<button class="bt pri" data-acao="ir" data-aba="treino" data-sub="planejador">Abrir o Planejador</button>'}</section>`;
+  return `<div class="fichas">${planos.map(p => `<button class="ficha ${p === hoje ? 'hoje' : ''}" data-acao="carregar" data-plano="${esc(p)}"><span><b>${esc(p)}</b>${p === hoje ? '<small>Programado para hoje</small>' : ''}${S.cfg && S.modelos[p] ? '<small class="mut">Disponível sem internet</small>' : ''}</span>${icone('ir')}</button>`).join('')}</div>`;
 }
 export const bib = { grupo: '' };
 function exercicios() {
@@ -96,10 +96,10 @@ export function telaTreino() {
     return `<h2 class="tit">Treino</h2>${subabas('treino', [['fichas', 'Fichas'], ['semana', 'Semana'], ['coach', 'Coach'], ['programa', 'Programa'], ['planejador', 'Planejador'], ['exercicios', 'Exercícios']])}${{ fichas, semana: telaSemana, coach: telaCoach, programa: telaPrograma, planejador: telaPlanejador, exercicios }[sub.treino]()}`;
   }
   const exs = emOrdem();
-  if (!exs.length) return `<section class="card">${vazio('halter', 'Sessão sem exercícios', 'Confira a ficha na planilha.')}</section>`;
+  if (!exs.length) return `<section class="card">${vazio('halter', 'Sessão sem exercícios', 'Confira a ficha.')}</section>`;
   const ex = exAtual(), i = exs.indexOf(ex), ativa = serieAtual(ex), rg = registros(exs), t = { vol: volume(rg) }, tot = exs.reduce((a, x) => a + alvoSeries(x), 0);
   const f = exs.reduce((a, x) => a + Math.min(feitasHoje(x), alvoSeries(x)), 0), prox = exs.slice(i + 1).concat(exs.slice(0, i)).find(x => !pronto(x));
-  const h = (e.hist || {})[ex.exId], an = subDe(ex) ? null : analisarForca(h), encerrando = S.fila.some(x => x.tipo === 'encerrar');
+  const h = (e.hist || {})[ex.exId], an = S.cfg && subDe(ex) ? null : analisarForca(h), encerrando = S.fila.some(x => x.tipo === 'encerrar');
   const tl = !!(subDe(ex) || {}).local, incr = fmt(passoKg(ex)) + ' ' + un(), info = infoEx(tl ? subDe(ex).exId : ex.exId, tl ? subDe(ex).nome : ex.nome), c = cron(), idN = tl ? subDe(ex).exId : ex.exId, nt = nota(idN);
   const prev = Math.round(exs.reduce((a, x) => a + Math.max(0, alvoSeries(x) - feitasHoje(x)) * ((x.descanso || 90) + 45), 0) / 60);
   return `<section class="placar"><div><b class="num">${f}<small>/${tot}</small></b><span>séries</span></div><div><b class="num" id="clk">${minutos()}</b><span>${c.desde ? 'em pausa' : 'minutos'}</span></div><div><b class="num">${fmt(Math.round(deKg(t.vol)))}</b><span>${un()} de volume</span></div></section>

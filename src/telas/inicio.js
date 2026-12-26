@@ -1,4 +1,4 @@
-import { S } from '../estado.js';
+import { S, ls } from '../estado.js';
 import { D } from '../dados.js';
 import { esc, icone, barra } from '../ui.js';
 import { perfil } from '../prefs.js';
@@ -34,7 +34,8 @@ export function telaInicio() {
   if (e.sessaoAtiva) {
     const tot = e.exercicios.reduce((a, x) => a + alvoSeries(x), 0), f = e.exercicios.reduce((a, x) => a + Math.min(feitasHoje(x), alvoSeries(x)), 0);
     hero = `<p class="olho">Em andamento</p><h2>${esc(e.plano)}</h2><p>${f} de ${tot} séries registradas</p><button class="bt pri" data-acao="ir" data-aba="treino">Continuar treino</button>`;
-  } else if (tudo) hero = `<p class="olho">Hoje</p><h2>${p.musculacaoHoje || p.cardioHoje ? 'Tudo feito por hoje' : 'Dia de descanso'}</h2><p>Amanhã: ${esc(amanha(p))}</p>`;
+  } else if (!S.cfg && !e.planos.length) hero = `<p class="olho">Primeiros passos</p><h2>Monte sua ficha</h2><p>Crie os treinos no Planejador e escolha os dias em Semana.</p><button class="bt pri" data-acao="ir" data-aba="treino" data-sub="planejador">Criar ficha</button><button class="bt" data-acao="ir" data-aba="perfil" data-sub="ajustes">Já tenho dados: importar</button>`;
+  else if (tudo) hero = `<p class="olho">Hoje</p><h2>${p.musculacaoHoje || p.cardioHoje ? 'Tudo feito por hoje' : 'Dia de descanso'}</h2><p>Amanhã: ${esc(amanha(p))}</p>`;
   else {
     hero = `<p class="olho">Treino de hoje</p><h2>${esc(!fMusc ? ag.musculacao : 'Cardio')}</h2>${!fCardio ? `<p>${!fMusc ? 'Cardio: ' : ''}${esc(ag.cardio)}</p>` : ''}`
       + (!fMusc ? `<button class="bt pri" data-acao="carregar" data-plano="${esc(ag.musculacao)}">Iniciar treino</button>` : '')
@@ -42,6 +43,7 @@ export function telaInicio() {
   }
   return `${perfil.nome ? `<p class="mut">Olá, ${esc(perfil.nome)}.</p>` : ''}<section class="hero">${hero}</section>
   ${pr ? `<p class="alvo">${icone('pulso')}<span>Prontidão ${pr.n}: ${pr.txt}</span></p>` : ''}
+  ${!S.cfg && !e.sessaoAtiva && D.sessoes.length && Date.now() - ls.get('backupEm', 0) > 14 * 864e5 ? `<p class="aviso">${icone('alerta')}<span>Seus treinos existem só neste aparelho e o último backup tem mais de 14 dias.</span></p><button class="bt" data-acao="backup">Baixar backup</button>` : ''}
   ${risco ? `<p class="aviso">${icone('alerta')}<span>Sequência de ${plural(p.sequencia, 'dia', 'dias')} em aberto: qualquer treino ou cardio de hoje a mantém.</span></p>` : ''}
   ${!e.sessaoAtiva && aberto.length ? `<section class="card"><h3>${esc(lista(aberto))} ${aberto.length > 1 ? 'ficaram' : 'ficou'} para trás</h3><p class="mut">Encaixe em outro dia, continue a sequência ou dispense nesta semana.</p><button class="bt pri" data-acao="ir" data-aba="treino" data-sub="semana">Reorganizar a semana</button></section>` : ''}
   ${!e.sessaoAtiva && (parado >= 10 || semanaLeve() || deload().indicar) ? `<p class="alvo">${icone('alvo')}<span>${semanaLeve() ? 'Semana leve em andamento.' : parado >= 10 ? `${parado} dias sem treinar força: o Coach reduziu as cargas de retorno.` : 'O Coach recomenda uma semana leve.'}</span></p>` : ''}

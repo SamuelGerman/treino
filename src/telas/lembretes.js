@@ -18,7 +18,7 @@ export function telaLembretes() {
     ${f.dias === 'escolher' ? `<div class="dias">${SIGLAS.map((s, i) => `<label><input type="checkbox" data-lbdia="${i}" ${f.quais.includes(i) ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>` : ''}
     <button class="bt pri" data-acao="lb-criar">Adicionar lembrete</button></section>
   <section class="card"><h3>Avisos</h3><label class="liga"><span>Notificar com o app aberto ou em segundo plano</span><input type="checkbox" role="switch" data-pref="avisar" ${prefs.avisar ? 'checked' : ''}></label>
-    <p class="mut">O celular pode suspender o app em segundo plano. Para receber sempre, coloque os lembretes na agenda do aparelho.</p><button class="bt" data-acao="lembretes">Baixar lembretes para a agenda</button><p class="mut">Gera um arquivo .ics. Ao mudar lembretes, apague os antigos da agenda e importe de novo. Usa a agenda de treinos da planilha, sem as mudanças feitas em Semana.</p></section>`;
+    <p class="mut">O celular pode suspender o app em segundo plano. Para receber sempre, coloque os lembretes na agenda do aparelho.</p><button class="bt" data-acao="lembretes">Baixar lembretes para a agenda</button><p class="mut">Gera um arquivo .ics. Ao mudar lembretes, apague os antigos da agenda e importe de novo. Usa a agenda padrão de treinos, sem as mudanças feitas em Semana.</p></section>`;
 }
 export function mudarForm(t) { f[t.dataset.lb] = t.value; if (t.dataset.lb === 'tipo' && t.value === 'treino') f.dias = 'treino'; }
 export function mudarDiaForm(i, on) { f.quais = f.quais.filter(x => x !== i).concat(on ? i : []).sort(); }
