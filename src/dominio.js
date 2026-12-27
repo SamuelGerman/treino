@@ -1,6 +1,13 @@
 // Regras puras (sem DOM nem rede), cobertas por tests/dominio.test.mjs
 export const num = v => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? NaN : Number(s); };
 export const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
+// Sons do timer, em segundos a partir de agora: contagem 3-2-1 e, no fim, um toque de duas notas.
+// Na última fase o toque repete a cada 5 s, mais forte, até alguém tocar na tela.
+export function sonsDoFim(resta, ultima) {
+  const r = [3, 2, 1].map(s => ({ t: resta - s, f: 1050, dur: .12, vol: .35 }));
+  for (let k = 0; k < (ultima ? 6 : 1); k++) for (let i = 0; i < (ultima ? 8 : 4); i++) r.push({ t: resta + k * 5 + i * .16 + (i > 3 ? .25 : 0), f: i % 2 ? 2093 : 1568, dur: .15, vol: Math.min(.8, .45 + k * .15) });
+  return r.filter(x => x.t >= 0);
+}
 export const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 export const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 export const chaveDia = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
