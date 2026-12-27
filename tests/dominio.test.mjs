@@ -48,3 +48,11 @@ test('insight de volume compara a mesma ficha', () => {
   const r = insights({}, {}, {}, [{ plano: 'A', vol: 1000 }, { plano: 'B', vol: 10 }, { plano: 'A', vol: 1100 }]);
   assert.match(r[0].txt, /Volume de A subiu 10%/);
 });
+
+test('sons do fim: contagem, repetição e volume crescente', async () => {
+  const { sonsDoFim } = await import('../src/dominio.js');
+  const l = sonsDoFim(60, true), toque = l.filter(x => x.t >= 60);
+  assert.deepEqual(l.slice(0, 3).map(x => x.t), [57, 58, 59]); assert.equal(toque.length, 48); assert.equal(toque[8].t, 65);
+  assert.ok(toque.at(-1).vol > toque[0].vol && toque.every(x => x.vol <= .8));
+  assert.equal(sonsDoFim(2, false).length, 6); assert.ok(sonsDoFim(-12, true).every(x => x.t >= 0 && x.t < 15));
+});

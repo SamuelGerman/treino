@@ -3,7 +3,7 @@ import { D, abrir, guardar, remover } from './dados.js';
 import { prefs, perfil, salvarPrefs, salvarPerfil, aplicarTema, un, paraKg, deKg } from './prefs.js';
 import { $, esc, toast, vibrar, confirmar, confete, sub } from './ui.js';
 import { num, fmt, plural, validarSerie, CONQUISTAS } from './dominio.js';
-import { comecar, parar, tick } from './timer.js';
+import { comecar, parar, tick, ligarNotificacao } from './timer.js';
 import { digitar } from './rascunho.js';
 import { telaInicio, amanha } from './telas/inicio.js';
 import { telaTreino, foco, bib, emOrdem, minutos, passoKg, coachAgora } from './telas/treino.js';
@@ -145,6 +145,7 @@ const ACOES = {
     vibrar(40); if (document.activeElement) document.activeElement.blur();
     focar(ex.ordem); toast(pronto(ex) ? 'Exercício completo' : 'Série registrada', 4000, ['Desfazer', () => { ACOES.editar(alvo); }]);
   },
+  'testar-aviso'() { comecar([{ nome: 'Teste', seg: 4 }]); },
   descanso(b) { const ex = exDe(Number(b.dataset.o)); comecar([{ nome: ex ? ex.nome : 'Descanso', seg: Number(prefs.descanso) || (ex && ex.descanso) || 90 }]); },
   ajuste(b) {
     const ex = exDe(Number(b.dataset.o)); if (!ex) return;
@@ -221,7 +222,7 @@ const ACOES = {
 
 function conectar(cfg) { if (!S.cfg) S.estado = null; S.cfg = cfg; ls.set('cfg', cfg); }
 
-const SEM_RENDER = new Set(['ok', 'editar', 'focar', 'focar-serie', 'cancelar-edicao', 'ir', 'carregar', 'salvar-cfg', 'descanso', 'csv', 'lembretes', 'pl-copiar']);
+const SEM_RENDER = new Set(['ok', 'editar', 'focar', 'focar-serie', 'cancelar-edicao', 'ir', 'carregar', 'salvar-cfg', 'descanso', 'testar-aviso', 'csv', 'lembretes', 'pl-copiar']);
 document.addEventListener('click', e => {
   const n = e.target.closest('#abas button'); if (n) { ir(n.dataset.aba); if (aba === 'evolucao') atualizar(); return; }
   const b = e.target.closest('[data-acao]'); if (!b) return;
@@ -248,8 +249,7 @@ document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 async function mudarPref(t) {
   const k = t.dataset.pref; prefs[k] = t.type === 'checkbox' ? t.checked : t.value;
   if ((k === 'notificar' || k === 'avisar') && t.checked) {
-    const r = 'Notification' in window ? await Notification.requestPermission() : 'denied';
-    if (r !== 'granted') { prefs[k] = false; toast('Notificações bloqueadas neste navegador.'); }
+    prefs[k] = await ligarNotificacao();
   }
   salvarPrefs();
 }
