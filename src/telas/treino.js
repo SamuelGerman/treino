@@ -8,7 +8,7 @@ import { telaCoach, ACAO, alvoTexto } from './coach.js';
 import { telaSemana } from './semana.js';
 import { telaPrograma } from './programa.js';
 import { formTroca, faixaTroca } from './troca.js';
-import { entreSeries, previsto } from '../coach.js';
+import { entreSeries, previsto, aquecimento } from '../coach.js';
 import { agendaEm, hojeK, sugestao, faixaHoje, incrDe, alvoSeries, pronto, semanaLeve, subDe, todas, feitasHoje, ultima } from '../plano.js';
 import { num, fmt, mmss, analisarForca, janela, compararSerie, plural, dia } from '../dominio.js';
 
@@ -114,7 +114,12 @@ function linhaSerie(ex, s, ativa, ant) {
 }
 
 // ===== folhas: abrem por cima da tela, na altura do polegar =====
+const aquecer = ex => { const x = feito(ex), i = infoEx(x.exId, x.nome) || {}, s = serieAtual(ex), f = faixaHoje(x); return feitasHoje(ex) || !s || !f ? [] : aquecimento({ kg: num(s.kg), incr: incrDe(x), repsMin: f.repsMin, descanso: x.descanso || i.descanso || 0, equip: i.equip }); };
 export const FOLHAS = {
+  aquecer() {
+    const ex = exAtual(), l = aquecer(ex);
+    return l.length ? `<h2>Aquecimento</h2><p class="mut">Séries leves antes de ${esc(carga(serieAtual(ex).kg))} ${un()}, com cerca de 1 minuto entre elas. Não entram no treino nem nos recordes.</p><ul class="lista">${l.map(x => `<li><b>${fmt(deKg(x.kg))} ${un()}</b><span>${plural(x.reps, 'rep', 'reps')}</span></li>`).join('')}</ul><button class="bt pri" data-acao="fechar-folha">Fechar</button>` : '';
+  },
   troca: () => formTroca(exAtual()),
   mais() {
     const ex = exAtual(), exs = emOrdem(), i = exs.indexOf(ex), c = cron(), x = feito(ex), incr = fmt(passoKg(ex)) + ' ' + un(), info = infoEx(x.exId, x.nome), h = (S.estado.hist || {})[ex.exId], an = S.cfg && subDe(ex) ? null : analisarForca(h);
@@ -169,7 +174,7 @@ export function telaTreino() {
     ${nt ? `<p class="mut">Nota: ${esc(nt)}</p>` : ''}
     <table class="series"><colgroup><col class="c-n"><col><col><col class="c-d"></colgroup><thead><tr><th scope="col">Nº</th><th scope="col">${ant.length ? 'Última vez' : ''}</th><th scope="col">Hoje</th><td></td></tr></thead><tbody>${todas(ex).filter(s => !tl || s.sub || s.ok || s.editando).map(s => linhaSerie(ex, s, ativa, ant)).join('')}</tbody></table>
     ${!ant.length && !tl && ex.anterior ? `<p class="mut">${esc(ex.anterior)}</p>` : ''}${tl ? '' : comparar(ex)}
-    <div class="acoes">${subDe(ex) ? '' : '<button data-acao="folha" data-k="f-troca" data-v="troca">Trocar</button>'}<button data-acao="folha" data-k="f-mais" data-v="mais">Mais opções</button></div>
+    <div class="acoes">${subDe(ex) ? '' : '<button data-acao="folha" data-k="f-troca" data-v="troca">Trocar</button>'}${aquecer(ex).length ? '<button data-acao="folha" data-k="f-aquecer" data-v="aquecer">Aquecer</button>' : ''}<button data-acao="folha" data-k="f-mais" data-v="mais">Mais opções</button></div>
   </section>
   <p class="mut">${prev ? `Cerca de ${prev} min para terminar.` : 'Todas as séries feitas.'}${ativa && prox ? ` Depois: ${esc(prox.nome)}.` : ''}${vol ? ` Volume até agora: ${vol.toLocaleString('pt-BR')} ${un()}.` : ''}</p>`;
 }
