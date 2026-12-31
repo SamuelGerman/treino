@@ -62,7 +62,7 @@ export function faixaHoje(ex) { const f = faixaDe(ex), s = semanaPrograma(); ret
 
 // Na sessão aberta vale o "Anterior" da planilha; na prévia ele é o da última abertura, então o registro do aparelho vem antes.
 // Sessão de semana leve não serve de referência.
-function ultima(ex, aberta) {
+export function ultima(ex, aberta) {
   const l = D.sessoes.filter(s => s.id !== S.estado.sessaoId && (s.sets || []).some(x => x.exId === ex.exId)), u = l[l.length - 1], sets = s => s.sets.filter(x => x.exId === ex.exId);
   const cheia = l.filter(s => !s.leve).pop(), ant = lerAnterior(ex.anterior);
   if (u && u.leve && cheia) return sets(cheia);

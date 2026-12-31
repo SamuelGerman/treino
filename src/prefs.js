@@ -1,6 +1,9 @@
 import { ls } from './estado.js';
 
-export const prefs = { tema: 'escuro', cor: 'limao', densidade: 'normal', unidade: 'kg', som: true, voz: true, vibrar: true, notificar: false, avisar: false, descanso: '', lembrete: '18:00', ...ls.get('prefs', {}) };
+// visual: 2 marca quem já passou para o amarelo. Antes dele, limão era o padrão e não uma escolha.
+export const corDe = p => !p.visual && (!p.cor || p.cor === 'limao') ? 'amarelo' : p.cor;
+const salvas = ls.get('prefs', {});
+export const prefs = { tema: 'escuro', densidade: 'normal', unidade: 'kg', som: true, voz: true, vibrar: true, notificar: false, avisar: false, descanso: '', descansoAuto: true, lembrete: '18:00', ...salvas, cor: corDe(salvas), visual: 2 };
 export const perfil = { nome: '', altura: '', objetivo: '', fcMax: '', metaSessoes: 4, metaCardio: 150, agenda: null, metaPeso: '', metaCintura: '', kcal: '', prot: 170, agua: 2500, corrida: 5, avatar: 'limao', estrategia: 'dupla', porEx: {}, deloadAte: '', programa: null, ...ls.get('perfil', {}) };
 export const salvarPrefs = () => { ls.set('prefs', prefs); aplicarTema(); };
 export const salvarPerfil = () => ls.set('perfil', perfil);

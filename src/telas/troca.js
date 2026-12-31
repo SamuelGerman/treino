@@ -4,7 +4,7 @@
 import { S, cron, salvar, salvarCron, enfileirar } from '../estado.js';
 import { trocarLocal, idDe } from '../local.js';
 import { D } from '../dados.js';
-import { esc, seletor, entrada, toast } from '../ui.js';
+import { esc, entrada, toast, icone } from '../ui.js';
 import { infoEx, substitutos } from '../catalogo.js';
 import { subDe, grupo, alvoSeries, feitasHoje } from '../plano.js';
 
@@ -13,21 +13,24 @@ const MOTIVOS = ['Máquina ocupada', 'Sem o equipamento', 'Dor ou desconforto', 
 export function faixaTroca(ex) {
   const s = subDe(ex); if (!s) return '';
   const g = s.grupo ? ` As séries contam para ${s.grupo}, não para a progressão de ${s.de.nome}.` : ` As séries não contam para a progressão de ${s.de.nome}.`;
-  return `<div class="card dica-coach"><p><b>${esc(s.local ? s.nome : ex.nome)} no lugar de ${esc(s.de.nome)}</b></p><p class="mut">${esc(s.motivo)}.${esc(g)}${s.local ? ' Ficam neste aparelho e vão para a planilha na observação da sessão.' : ''}</p>${s.local ? `<button class="bt" data-acao="destrocar" data-o="${ex.ordem}">Voltar para ${esc(s.de.nome)}</button>` : ''}</div>`;
+  return `<div class="card"><p><b>${esc(s.local ? s.nome : ex.nome)} no lugar de ${esc(s.de.nome)}</b></p><p class="mut">${esc(s.motivo)}.${esc(g)}${s.local ? ' Ficam neste aparelho e vão para a planilha na observação da sessão.' : ''}</p>${s.local ? `<button class="bt" data-acao="destrocar" data-o="${ex.ordem}">Voltar para ${esc(s.de.nome)}</button>` : ''}</div>`;
 }
 export function formTroca(ex) {
   if (subDe(ex)) return '';
   const i = infoEx(ex.exId, ex.nome), rec = substitutos(i).map(x => x.nome), cat = (S.estado.catalogo || []).filter(n => n !== ex.nome && !rec.includes(n)), op = l => l.map(n => `<option ${n === t.nome ? 'selected' : ''}>${esc(n)}</option>`).join('');
-  return `<details class="mais" data-d="troca"><summary>Fazer outro exercício hoje</summary>${seletor('tr-motivo', 'Motivo', MOTIVOS, t.motivo, 'data-tr="motivo"')}
-    <label class="f" for="tr-nome">Exercício feito</label><select id="tr-nome" data-tr="nome"><option value="">Escolher</option>${rec.length ? `<optgroup label="Mesmo grupo: ${esc(i.grupo)}">${op(rec)}</optgroup>` : ''}${cat.length ? `<optgroup label="Catálogo">${op(cat)}</optgroup>` : ''}</select>
-    ${entrada('tr-outro', 'Ou digite outro do mesmo grupo', t.outro, 'data-tr="outro" maxlength="60"')}<button class="bt" data-acao="trocar" data-o="${ex.ordem}">Trocar só hoje</button></details>`;
+  return `<h2>Trocar ${esc(ex.nome)} só hoje</h2>
+    <fieldset class="abas3 motivos"><legend class="f">Motivo</legend>${MOTIVOS.map(m => `<label><input type="radio" name="tr-motivo" data-tr="motivo" value="${m}" ${m === t.motivo ? 'checked' : ''}><span>${m}</span></label>`).join('')}</fieldset>
+    ${rec.length ? `<p class="f">Mesmo grupo: ${esc(i.grupo)}</p><div class="opcoes">${rec.map(n => `<button data-acao="trocar" data-o="${ex.ordem}" data-nome="${esc(n)}"><span>${esc(n)}</span>${icone('ir')}</button>`).join('')}</div>` : ''}
+    <details class="mais" data-d="troca"><summary>Outro exercício</summary>${cat.length ? `<label class="f" for="tr-nome">Do catálogo</label><select id="tr-nome" data-tr="nome"><option value="">Escolher</option>${op(cat)}</select>` : ''}
+    ${entrada('tr-outro', 'Ou digite o nome', t.outro, 'data-tr="outro" data-k="tr-outro" maxlength="60"')}<button class="bt pri" data-acao="trocar" data-o="${ex.ordem}">Trocar só hoje</button></details>`;
 }
-export function trocar(ex) {
-  const nome = t.outro.trim() || t.nome; if (!nome) return toast('Escolha ou digite o exercício.');
+// Devolve false se não trocou e a nova ordem quando ela muda
+export function trocar(ex, nome = t.outro.trim() || t.nome) {
+  if (!nome) return toast('Escolha ou digite o exercício.'), false;
   const i = infoEx('', nome), n = Math.max(1, alvoSeries(ex) - feitasHoje(ex)), c = cron(); c.subs ||= {};
   const s = { de: { exId: ex.exId, nome: ex.nome }, motivo: t.motivo, grupo: (i && i.grupo) || grupo(ex) };
   if (!S.cfg) {
-    if (idDe(nome) === ex.exId) return toast('Este já é o exercício.');
+    if (idDe(nome) === ex.exId) return toast('Este já é o exercício.'), false;
     const o = trocarLocal(ex, nome, n); c.subs[o] = s; salvarCron(); salvar(); t.nome = t.outro = ''; toast('Hoje: ' + nome); return o;
   }
   if ((S.estado.catalogo || []).includes(nome) && !ex.sets.some(x => x.ok || x.editando)) {

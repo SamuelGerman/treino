@@ -132,3 +132,45 @@ export const CONQUISTAS = [
   ['🚴', 'Cardio 600 min', p => p.cardioMin >= 600],
   ['⭐', 'Nível 5', p => p.nivel >= 5],
 ];
+
+// Cinco opções em volta do valor provável. Só mudam de lugar quando a escolha chega à borda, para o dedo não errar.
+export function janela(centro, sel, min, max = 999) {
+  const c = Math.abs(sel - centro) >= 2 ? sel : centro, ini = Math.max(min, Math.min(Math.round(c) - 2, max - 4));
+  return [0, 1, 2, 3, 4].map(i => ini + i).map(v => v === Math.round(sel) ? sel : v);
+}
+// Série de hoje contra a mesma série da última vez: a carga decide; com carga igual, as reps
+export function compararSerie(hoje, antes) {
+  if (!hoje || !antes) return null;
+  const kg = Math.round((num(hoje.kg) - num(antes.kg)) * 100) / 100;
+  return kg ? { kg } : { reps: num(hoje.reps) - num(antes.reps) };
+}
+
+// "Estou mais forte?" nas últimas semanas. Compara os melhores do começo e do fim do período, para um dia ruim não mudar a resposta.
+// hist: [[data ou rótulo, 1RM estimado]]
+export function evolucaoForca(hist, hoje, semanas = 8) {
+  const l = (hist || []).map(([q, v]) => ({ k: /^\d{4}-\d\d-\d\d/.test(q) ? q.slice(0, 10) : '', v: Number(v) })).filter(x => x.v > 0), n = l.length;
+  if (n < 3) return { estado: 'poucos', n };
+  const datas = l.every(x => x.k), ini = chaveDia(somaDias(dia(hoje), -7 * semanas));
+  if (datas && l[n - 1].k < ini) return { estado: 'antigo', n };
+  const j = datas ? l.slice(Math.max(0, l.filter(x => x.k <= ini).length - 1)) : l, k = j.length >= 6 ? 3 : j.length >= 4 ? 2 : 1, melhor = x => Math.max(...x.map(y => y.v));
+  const de = melhor(j.slice(0, k)), para = melhor(j.slice(-k)), a = analisarForca(hist);
+  return { estado: a.estagnado ? 'parou' : para > de ? 'subiu' : para < de ? 'caiu' : 'igual', n, de, para, dif: para - de, pct: (para / de - 1) * 100, sem: a.semMelhora, semanas: datas ? Math.max(1, Math.round((dia(j[j.length - 1].k) - dia(j[0].k)) / 6048e5)) : 0 };
+}
+const ORDEM = ['subiu', 'parou', 'caiu', 'igual', 'poucos', 'antigo'];
+export const respostaForca = (hist, hoje) => Object.entries(hist || {}).map(([id, h]) => ({ id, ...evolucaoForca(h, hoje) })).sort((a, b) => ORDEM.indexOf(a.estado) - ORDEM.indexOf(b.estado) || (b.pct || 0) - (a.pct || 0));
+
+// Valores redondos para o eixo de um gráfico
+export function marcas(mn, mx, n = 3) {
+  const b = (mx - mn || 1) / n, p = 10 ** Math.floor(Math.log10(b)), passo = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= b * .999), r = [];
+  for (let i = Math.ceil(mn / passo - 1e-9); i * passo <= mx + passo * 1e-6; i++) r.push(Math.round(i * passo * 1e6) / 1e6 || 0);
+  return r;
+}
+
+// Sessão de hoje contra a última vez de cada exercício: maior carga e, com ela igual, o total de reps nessa carga
+export function compararSessao(sets, anteriores) {
+  const topo = l => { const kg = Math.max(...l.map(s => num(s.kg))); return { kg, reps: l.filter(s => num(s.kg) === kg).reduce((a, s) => a + num(s.reps), 0) }; };
+  return [...new Set((sets || []).map(s => s.exId))].map(id => {
+    const l = sets.filter(s => s.exId === id), ant = (anteriores || []).filter(s => !s.leve && (s.sets || []).some(x => x.exId === id)).pop(), hoje = topo(l), antes = ant ? topo(ant.sets.filter(x => x.exId === id)) : null, d = compararSerie(hoje, antes);
+    return { id, nome: l[0].nome, hoje, antes, dif: d, estado: !d ? 'novo' : (d.kg || d.reps || 0) > 0 ? 'subiu' : (d.kg || d.reps || 0) < 0 ? 'caiu' : 'igual' };
+  });
+}

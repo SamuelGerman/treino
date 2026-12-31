@@ -1,5 +1,5 @@
 // Peças visuais compartilhadas
-import { fmt } from './dominio.js';
+import { marcas } from './dominio.js';
 import { prefs } from './prefs.js';
 export const $ = (s, r) => (r || document).querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,13 +34,16 @@ export function confirmar(titulo, texto, botao) {
 
 export function confete(n, pai) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const cores = ['#C6F36B', '#40D9A0', '#FFB84D', '#F5F7FA'];
+  const cores = ['#FFC72C', '#7FE0A8', '#8CC8FF', '#F3F7F2'];
   for (let i = 0; i < n; i++) {
     const s = document.createElement('i'); s.className = 'conf';
     s.style.cssText = `left:${Math.random() * 100}vw;background:${cores[i % 4]};animation-duration:${2 + Math.random() * 2}s;animation-delay:${Math.random() * .5}s`;
     (pai || document.body).append(s); setTimeout(() => s.remove(), 5000);
   }
 }
+
+// Anilhas numa barra. l: [{ h: altura, c: 'cheia' | 'vez' | 'cardio' | '', idade: ms desde que entrou, para a animação não recomeçar a cada desenho }]
+export const anilhas = l => `<svg class="anilhas" viewBox="0 0 ${l.length * 16} 60" preserveAspectRatio="none" aria-hidden="true">${l.map((a, i) => `<rect class="${a.c}${a.idade == null ? '' : ' nova'}" ${a.idade == null ? '' : `style="animation-delay:-${a.idade}ms"`} x="${i * 16 + 2}" y="${(30 - a.h / 2).toFixed(1)}" width="12" height="${a.h.toFixed(1)}" rx="3"/>`).join('')}</svg>`;
 
 // Subseções de cada aba
 export const sub = { treino: 'fichas', evolucao: 'resumo', cardio: 'registrar', perfil: 'corpo' };
@@ -56,25 +59,29 @@ export function baixar(nome, texto, tipo) {
 export const barra = (a, b, rotulo) => `<div class="barra" role="progressbar" aria-label="${esc(rotulo)}" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${Math.min(a, b)}"><i style="width:${b ? Math.min(100, a * 100 / b) : 0}%"></i></div>`;
 export const vazio = (ic, titulo, texto) => `<div class="vazio">${icone(ic)}<b>${esc(titulo)}</b><span class="mut">${esc(texto)}</span></div>`;
 
-// pontos: [{ r: rótulo, v: valor }]. Uma série só; tooltip no toque/mouse e tabela para leitor de tela.
-export function grafico({ pontos, tipo, unidade, nome, meta }) {
-  const W = 340, H = 150, E = 34, B = 22, T = 10, larg = W - E - 6, alt = H - B - T, n = pontos.length;
-  const vs = pontos.map(p => p.v), linha = tipo === 'linha';
+// pontos: [{ r: rótulo, v: valor, t: data em ms, para o eixo respeitar o tempo entre sessões }]. Uma série só.
+// O último valor e o melhor vão escritos; os outros ficam no toque/mouse e na tabela.
+const nf = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+export function grafico({ pontos, tipo, unidade, nome, meta, cor = '' }) {
+  const W = 340, H = 160, E = 40, B = 22, T = 22, larg = W - E - 6, alt = H - B - T, n = pontos.length;
+  const vs = pontos.map(p => p.v), linha = tipo === 'linha', ult = n - 1, topo = vs.indexOf(Math.max(...vs)), t0 = pontos[0].t, dt = pontos[ult].t - t0;
   let mn = linha ? Math.min(...vs) : 0, mx = Math.max(...vs, meta || 0);
-  if (linha) { const f = Math.max((mx - mn) * .15, mx * .01); mn = Math.max(0, mn - f); mx += f; } else mx = Math.max(mx, 1);
-  const x = i => linha ? E + 6 + (n > 1 ? i * (larg - 12) / (n - 1) : larg / 2) : E + (i + .5) * larg / n;
+  if (linha) { const f = Math.max((mx - mn) * .15, mx * .01, .01); mn = Math.max(0, mn - f); mx += f; } else mx = Math.max(mx, 1);
+  const x = i => linha ? E + 6 + (dt > 0 ? (pontos[i].t - t0) / dt * (larg - 12) : n > 1 ? i * (larg - 12) / (n - 1) : larg / 2) : E + (i + .5) * larg / n;
   const y = v => T + alt - (v - mn) / (mx - mn) * alt;
-  const marcas = linha ? [...new Set([mn, (mn + mx) / 2, mx].map(v => mx - mn < 4 ? Math.round(v * 10) / 10 : Math.round(v)))] : [0, mx];
-  const grade = marcas.map(v => `<line class="g-grade" x1="${E}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${E - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('');
-  const lb = Math.max(3, Math.min(20, larg / n - 4)), q = Math.min(4, lb / 2);
+  const grade = marcas(mn, mx).map(v => `<line class="g-grade" x1="${E}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${E - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${nf(v)}</text>`).join('');
+  const lb = Math.max(3, Math.min(20, larg / n - 4)), q = Math.min(4, lb / 2), folga = n > 1 && linha ? Math.min(...pontos.slice(1).map((_, i) => x(i + 1) - x(i))) : 99;
+  const ponto = i => `<circle class="g-ponto" cx="${x(i).toFixed(1)}" cy="${y(vs[i]).toFixed(1)}" r="${i === ult || i === topo ? 5 : 4}"/>`;
   const corpo = linha
-    ? `<polyline class="g-linha" points="${pontos.map((p, i) => x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ')}"/><circle class="g-ponto" cx="${x(n - 1)}" cy="${y(vs[n - 1])}" r="4.5"/>`
+    ? `<polyline class="g-linha" points="${pontos.map((p, i) => x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ')}"/>${pontos.map((_, i) => folga >= 10 || i === ult || i === topo ? ponto(i) : '').join('')}`
     : pontos.map((p, i) => p.v ? `<path class="g-barra" d="M${x(i) - lb / 2} ${y(0)}V${Math.min(y(0), y(p.v) + q)}q0-${q} ${q}-${q}h${lb - 2 * q}q${q} 0 ${q} ${q}V${y(0)}z"/>` : '').join('');
-  const linhaMeta = meta ? `<line class="g-meta" x1="${E}" x2="${W}" y1="${y(meta)}" y2="${y(meta)}"/>` : '';
-  const dados = pontos.map((p, i) => [Math.round(x(i) * 10) / 10, Math.round(y(p.v) * 10) / 10, p.r, fmt(p.v) + ' ' + unidade]);
-  return `<figure class="graf"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(nome)}" data-graf="${esc(JSON.stringify(dados))}">${grade}${linhaMeta}${corpo}
-    <line class="g-mira" y1="${T}" y2="${T + alt}" hidden/><text x="${E}" y="${H - 4}">${esc(pontos[0].r)}</text>${n > 1 ? `<text x="${W}" y="${H - 4}" text-anchor="end">${esc(pontos[n - 1].r)}</text>` : ''}</svg><div class="dica" hidden></div>
-    <details class="tabela"><summary>Ver em tabela</summary><table><thead><tr><th>Quando</th><th>${esc(unidade)}</th></tr></thead><tbody>${pontos.map(p => `<tr><td>${esc(p.r)}</td><td>${fmt(p.v)}</td></tr>`).join('')}</tbody></table></details></figure>`;
+  const rot = i => `<text class="g-valor" x="${Math.min(Math.max(x(i), E + 14), W - 2 - nf(vs[i]).length * 3.6).toFixed(1)}" y="${(y(vs[i]) - (linha ? 10 : 5)).toFixed(1)}" text-anchor="middle">${nf(vs[i])}</text>`;
+  const rotulos = (vs[ult] ? rot(ult) : '') + (topo !== ult && Math.abs(x(topo) - x(ult)) > 44 ? rot(topo) : '');
+  const linhaMeta = meta ? `<line class="g-meta" x1="${E}" x2="${W}" y1="${y(meta).toFixed(1)}" y2="${y(meta).toFixed(1)}"/>` : '';
+  const dados = pontos.map((p, i) => [Math.round(x(i) * 10) / 10, Math.round(y(p.v) * 10) / 10, p.r, nf(p.v) + ' ' + unidade]);
+  return `<figure class="graf ${cor}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${nome}: ${nf(vs[0])} em ${pontos[0].r}, ${nf(vs[ult])} em ${pontos[ult].r}, maior valor ${nf(vs[topo])} ${unidade}`)}" data-graf="${esc(JSON.stringify(dados))}">${grade}${linha ? linhaMeta + corpo : corpo + linhaMeta}${rotulos}
+    <line class="g-mira" y1="${T}" y2="${T + alt}" hidden/><text x="${E}" y="${H - 4}">${esc(pontos[0].r)}</text>${n > 1 ? `<text x="${W}" y="${H - 4}" text-anchor="end">${esc(pontos[ult].r)}</text>` : ''}</svg><div class="dica" hidden></div>
+    <details class="tabela"><summary>Ver em tabela</summary><table><thead><tr><th>Quando</th><th>${esc(unidade)}</th></tr></thead><tbody>${pontos.map(p => `<tr><td>${esc(p.r)}</td><td>${nf(p.v)}</td></tr>`).join('')}${meta ? `<tr><td>Meta</td><td>${nf(meta)}</td></tr>` : ''}</tbody></table></details></figure>`;
 }
 function mira(e) {
   const g = e.target.closest && e.target.closest('[data-graf]');
