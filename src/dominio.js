@@ -132,3 +132,15 @@ export const CONQUISTAS = [
   ['🚴', 'Cardio 600 min', p => p.cardioMin >= 600],
   ['⭐', 'Nível 5', p => p.nivel >= 5],
 ];
+
+// Cinco opções em volta do valor provável. Só mudam de lugar quando a escolha chega à borda, para o dedo não errar.
+export function janela(centro, sel, min, max = 999) {
+  const c = Math.abs(sel - centro) >= 2 ? sel : centro, ini = Math.max(min, Math.min(Math.round(c) - 2, max - 4));
+  return [0, 1, 2, 3, 4].map(i => ini + i).map(v => v === Math.round(sel) ? sel : v);
+}
+// Série de hoje contra a mesma série da última vez: a carga decide; com carga igual, as reps
+export function compararSerie(hoje, antes) {
+  if (!hoje || !antes) return null;
+  const kg = Math.round((num(hoje.kg) - num(antes.kg)) * 100) / 100;
+  return kg ? { kg } : { reps: num(hoje.reps) - num(antes.reps) };
+}

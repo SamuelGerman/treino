@@ -116,3 +116,20 @@ export function versaoCurta(exs, min, grupoDe) {
   exs.forEach(e => por(e, e.series));
   return r;
 }
+
+// Reps e RIR que a tela já traz preenchidos: a última série feita hoje; antes dela, o alvo do Coach; sem nada, a faixa da ficha
+export function previsto({ alvo, faixa, i = 0, ultima }) {
+  const s = alvo && alvo.series && alvo.series[i];
+  return { reps: s ? s.reps : ultima ? num(ultima.reps) : alvo ? alvo.reps : faixa ? faixa.repsMin : 8, rir: ultima ? num(ultima.rir) : faixa ? faixa.rirMin : 2 };
+}
+
+// Séries leves antes da carga do dia. Só em exercício pesado: poucas reps e descanso longo.
+export function aquecimento({ kg, incr, repsMin, descanso, equip }) {
+  if (!(kg > 0) || repsMin > 8 || descanso < 120) return [];
+  const min = equip === 'Barra' ? 20 : incr, l = [];
+  for (const [pct, reps] of [[.5, 8], [.7, 4], [.85, 2]]) {
+    const k = Math.max(min, Math.round(kg * pct / incr) * incr);
+    if (k < kg && !l.some(x => x.kg >= k)) l.push({ kg: Math.round(k * 100) / 100, reps });
+  }
+  return l;
+}

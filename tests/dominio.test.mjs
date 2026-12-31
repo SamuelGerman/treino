@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights } from '../src/dominio.js';
+import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights, janela, compararSerie } from '../src/dominio.js';
 
 const est = (set, extra) => ({ sessaoId: 's1', exercicios: [{ ordem: 1, exId: 'a', exec: 'Boa', sets: [{ n: 1, kg: 20, reps: '', rir: '', ok: false, ...set }], ...extra }] });
 const serie = r => r.exercicios[0].sets[0];
@@ -55,4 +55,19 @@ test('sons do fim: contagem, repetição e volume crescente', async () => {
   assert.deepEqual(l.slice(0, 3).map(x => x.t), [57, 58, 59]); assert.equal(toque.length, 48); assert.equal(toque[8].t, 65);
   assert.ok(toque.at(-1).vol > toque[0].vol && toque.every(x => x.vol <= .8));
   assert.equal(sonsDoFim(2, false).length, 6); assert.ok(sonsDoFim(-12, true).every(x => x.t >= 0 && x.t < 15));
+});
+
+test('opções de reps e RIR cercam o provável e acompanham a escolha na borda', () => {
+  assert.deepEqual(janela(5, 5, 1), [3, 4, 5, 6, 7]);
+  assert.deepEqual(janela(5, 6, 1), [3, 4, 5, 6, 7]); // vizinho não muda nada de lugar
+  assert.deepEqual(janela(5, 7, 1), [5, 6, 7, 8, 9]);
+  assert.deepEqual(janela(1, 1, 1), [1, 2, 3, 4, 5]);
+  assert.deepEqual(janela(2, 10, 0, 10), [6, 7, 8, 9, 10]);
+  assert.deepEqual(janela(2, 1.5, 0, 10), [0, 1, 1.5, 3, 4]); // RIR quebrado continua visível
+  assert.deepEqual(janela(2, NaN, 0, 10), [0, 1, 2, 3, 4]);
+});
+test('comparação com a última vez', () => {
+  assert.deepEqual(compararSerie({ kg: '38', reps: 4 }, { kg: 36, reps: 6 }), { kg: 2 });
+  assert.deepEqual(compararSerie({ kg: '7,5', reps: 9 }, { kg: 7.5, reps: 10 }), { reps: -1 });
+  assert.equal(compararSerie({ kg: 10, reps: 5 }, undefined), null);
 });

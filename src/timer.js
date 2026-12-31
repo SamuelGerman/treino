@@ -1,4 +1,4 @@
-// Timer de descanso e HIIT guiado. Só inicia quando o usuário toca.
+// Timer de descanso e HIIT guiado. Começa num toque: no botão ou ao registrar a série. fases: [{ nome, seg, forte?, rotulo? }]
 import { mmss, sonsDoFim } from './dominio.js';
 import { $, vibrar, toast } from './ui.js';
 import { ls } from './estado.js';
@@ -62,7 +62,7 @@ function fase(i) {
 }
 function correr() {
   const f = timer.fases[timer.idx]; Object.assign(timer, { avisado: false, rodada: -1 });
-  $('#t-nome').textContent = f.nome; $('#t-parar').textContent = 'Pular'; $('#timer').hidden = false; $('#timer').className = f.forte ? 'forte' : ''; agendar();
+  $('#t-nome').textContent = f.rotulo || f.nome; $('#t-parar').textContent = 'Pular'; $('#timer').hidden = false; $('#timer').className = f.forte ? 'forte' : ''; agendar();
 }
 export function parar() {
   if (timer) { clearInterval(timer.h); if (timer.avisado) { limparAviso(); vibrar(0); if (window.speechSynthesis) speechSynthesis.cancel(); } }

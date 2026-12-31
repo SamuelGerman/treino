@@ -5,21 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#090B0F">
+<meta name="theme-color" content="#0B2A22">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/icon.svg">
 <title>Training OS</title>
+<link rel="preload" href="fontes/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="src/estilo.css">
 </head>
 <body>
-<header id="topo"><h1 id="titulo">Training OS</h1><div id="sync" role="status"></div></header>
+<header id="topo"><h1 id="titulo">Training OS</h1><div id="sync" role="status"></div><button id="pausa" data-acao="pausar" hidden></button></header>
 <main id="tela"></main>
+<div id="rodape">
 <section id="timer" aria-label="Timer" hidden>
   <div class="t-info"><span id="t-nome" aria-live="assertive"></span><b id="t-tempo">0:00</b></div>
   <div id="t-barra"><i></i></div>
   <div class="t-btns"><button data-t="-15" aria-label="Tirar 15 segundos">−15 s</button><button data-t="15" aria-label="Somar 15 segundos">+15 s</button><button id="t-parar">Pular</button></div>
 </section>
+<section id="doca" aria-label="Ação principal" hidden></section>
 <nav id="abas" aria-label="Seções">
   <button data-aba="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</button>
   <button data-aba="treino"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg>Treino</button>
@@ -27,6 +30,9 @@
   <button data-aba="cardio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg>Cardio</button>
   <button data-aba="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/></svg>Perfil</button>
 </nav>
+</div>
+<div id="veu" data-acao="fechar-folha" hidden></div>
+<section id="folha" role="dialog" aria-modal="true" aria-label="Opções do treino" tabindex="-1" hidden><button class="bi" data-acao="fechar-folha" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="folha-corpo"></div></section>
 <div id="toast" role="status"></div>
 <script type="module" src="src/app.js"></script>
 </body>

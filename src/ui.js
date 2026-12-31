@@ -34,13 +34,16 @@ export function confirmar(titulo, texto, botao) {
 
 export function confete(n, pai) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const cores = ['#C6F36B', '#40D9A0', '#FFB84D', '#F5F7FA'];
+  const cores = ['#FFC72C', '#7FE0A8', '#8CC8FF', '#F3F7F2'];
   for (let i = 0; i < n; i++) {
     const s = document.createElement('i'); s.className = 'conf';
     s.style.cssText = `left:${Math.random() * 100}vw;background:${cores[i % 4]};animation-duration:${2 + Math.random() * 2}s;animation-delay:${Math.random() * .5}s`;
     (pai || document.body).append(s); setTimeout(() => s.remove(), 5000);
   }
 }
+
+// Anilhas numa barra. l: [{ h: altura, c: 'cheia' | 'vez' | 'cardio' | '', idade: ms desde que entrou, para a animação não recomeçar a cada desenho }]
+export const anilhas = l => `<svg class="anilhas" viewBox="0 0 ${l.length * 16} 60" preserveAspectRatio="none" aria-hidden="true">${l.map((a, i) => `<rect class="${a.c}${a.idade == null ? '' : ' nova'}" ${a.idade == null ? '' : `style="animation-delay:-${a.idade}ms"`} x="${i * 16 + 2}" y="${(30 - a.h / 2).toFixed(1)}" width="12" height="${a.h.toFixed(1)}" rx="3"/>`).join('')}</svg>`;
 
 // Subseções de cada aba
 export const sub = { treino: 'fichas', evolucao: 'resumo', cardio: 'registrar', perfil: 'corpo' };

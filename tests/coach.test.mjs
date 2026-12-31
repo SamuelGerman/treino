@@ -82,3 +82,19 @@ test('afastamento e avisos', () => {
   assert.equal(W.agendaDe(agenda, W.afastar('2026-12-28', '2026-12-28', 'Viagem'), '2026-12-28').musculacao, '');
   assert.equal(W.avisos([{ k: 'a', musculacao: 'Upper A' }, { k: 'b', musculacao: 'Upper B' }], 'a', G).length, 1);
 });
+
+test('reps e RIR previstos', () => {
+  const faixa = { repsMin: 4, repsMax: 6, rirMin: 2, rirMax: 2 }, alvo = { kg: 38, reps: 5 };
+  assert.deepEqual(C.previsto({ alvo, faixa }), { reps: 5, rir: 2 });
+  assert.deepEqual(C.previsto({ alvo, faixa, i: 1, ultima: { reps: '6', rir: '1' } }), { reps: 6, rir: 1 });
+  assert.deepEqual(C.previsto({ alvo: { ...alvo, series: [{ reps: 4 }, { reps: 8 }] }, faixa, i: 1, ultima: { reps: 4, rir: 2 } }), { reps: 8, rir: 2 });
+  assert.deepEqual(C.previsto({ alvo: null, faixa }), { reps: 4, rir: 2 });
+  assert.deepEqual(C.previsto({ alvo: null, faixa: null }), { reps: 8, rir: 2 });
+});
+test('aquecimento só nos pesados, sempre abaixo da carga do dia', () => {
+  assert.deepEqual(C.aquecimento({ kg: 100, incr: 5, repsMin: 4, descanso: 180, equip: 'Barra' }), [{ kg: 50, reps: 8 }, { kg: 70, reps: 4 }, { kg: 85, reps: 2 }]);
+  assert.deepEqual(C.aquecimento({ kg: 30, incr: 5, repsMin: 4, descanso: 180, equip: 'Barra' }), [{ kg: 20, reps: 8 }, { kg: 25, reps: 2 }]);
+  assert.deepEqual(C.aquecimento({ kg: 20, incr: 5, repsMin: 4, descanso: 180, equip: 'Barra' }), []);
+  assert.deepEqual(C.aquecimento({ kg: 7, incr: 1, repsMin: 12, descanso: 60, equip: 'Polia' }), []);
+  assert.deepEqual(C.aquecimento({ kg: NaN, incr: 5, repsMin: 4, descanso: 180 }), []);
+});

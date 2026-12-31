@@ -1,6 +1,6 @@
 // Ao publicar mudanças, suba o número da versão.
-const V = 'tos-v7';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './src/estilo.css',
+const V = 'tos-v8';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './src/estilo.css', './fontes/archivo.woff2',
   ...['app', 'dominio', 'estado', 'timer', 'ui', 'prefs', 'dados', 'catalogo', 'analise', 'rascunho', 'coach', 'semana', 'plano', 'programa', 'lembretes', 'motor', 'local',
     ...['inicio', 'treino', 'evolucao', 'cardio', 'perfil', 'corpo', 'saude', 'ajustes', 'planejador', 'coach', 'semana', 'programa', 'lembretes', 'troca'].map(t => 'telas/' + t)].map(f => `./src/${f}.js`)];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
