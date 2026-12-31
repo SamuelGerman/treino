@@ -5,7 +5,7 @@ import { $, esc, toast, vibrar, confirmar, confete, sub } from './ui.js';
 import { num, fmt, plural, validarSerie, CONQUISTAS } from './dominio.js';
 import { comecar, parar, tick, ligarNotificacao } from './timer.js';
 import { digitar } from './rascunho.js';
-import { telaInicio, amanha } from './telas/inicio.js';
+import { telaInicio, docaInicio, amanha } from './telas/inicio.js';
 import { telaTreino, docaTreino, FOLHAS, foco, bib, emOrdem, minutos, passoKg, coachAgora, valores, textoSerie } from './telas/treino.js';
 import { telaEvolucao, filtro } from './telas/evolucao.js';
 import { telaCardio, form, hoje, calculo, acoes as acCardio } from './telas/cardio.js';
@@ -28,7 +28,7 @@ const salvar = () => { salvarEstado(); salvarCron(); };
 const TELAS = { inicio: telaInicio, treino: telaTreino, evolucao: telaEvolucao, cardio: telaCardio, perfil: telaPerfil };
 const abertos = {};
 let aba = 'inicio', sidFoco = null, folha = null;
-const DOCAS = { treino: docaTreino };
+const DOCAS = { inicio: docaInicio, treino: docaTreino };
 
 // Folha por cima da tela. Não é <dialog> modal: o aviso de fim do descanso precisa aparecer na frente dela.
 let voltar = null;
@@ -124,6 +124,7 @@ function cancelarEdicao(s) { if (s.antes) Object.assign(s, s.antes); s.ok = true
 const ACOES = {
   ...acCardio, ...acCorpo, ...acSaude, ...acAjustes, ...acPlano, ...acCoach, ...acSemana, ...acPrograma, ...acLembretes,
   ir(b) { if (b.dataset.sub) sub[b.dataset.aba] = b.dataset.sub; ir(b.dataset.aba); },
+  'ver-forca'(b) { sub.evolucao = 'resumo'; filtro.ex = b.dataset.id; ir('evolucao'); atualizar(); const el = $(`[data-forca="${CSS.escape(b.dataset.id)}"]`); if (el) el.scrollIntoView({ block: 'center' }); },
   sub(b) { sub[b.dataset.a] = b.dataset.v; scrollTo(0, 0); if (b.dataset.a === 'evolucao') atualizar(); },
   async atualizar() { toast(await atualizar() ? 'Atualizado' : 'Não consegui sincronizar agora.'); render(); },
   async carregar(b) {
@@ -252,7 +253,7 @@ function conectar(cfg) { if (!S.cfg) S.estado = null; S.cfg = cfg; ls.set('cfg',
 
 // ações que encerram o assunto da folha aberta
 const FECHA = new Set(['descanso', 'curta', 'encerrar', 'pausar']);
-const SEM_RENDER = new Set(['ok', 'editar', 'focar', 'focar-serie', 'cancelar-edicao', 'ir', 'carregar', 'salvar-cfg', 'descanso', 'testar-aviso', 'csv', 'lembretes', 'pl-copiar']);
+const SEM_RENDER = new Set(['ver-forca', 'ok', 'editar', 'focar', 'focar-serie', 'cancelar-edicao', 'ir', 'carregar', 'salvar-cfg', 'descanso', 'testar-aviso', 'csv', 'lembretes', 'pl-copiar']);
 document.addEventListener('click', e => {
   const n = e.target.closest('#abas button'); if (n) { ir(n.dataset.aba); if (aba === 'evolucao') atualizar(); return; }
   const b = e.target.closest('[data-acao]'); if (!b) return;

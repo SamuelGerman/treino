@@ -144,3 +144,17 @@ export function compararSerie(hoje, antes) {
   const kg = Math.round((num(hoje.kg) - num(antes.kg)) * 100) / 100;
   return kg ? { kg } : { reps: num(hoje.reps) - num(antes.reps) };
 }
+
+// "Estou mais forte?" nas últimas semanas. Compara os melhores do começo e do fim do período, para um dia ruim não mudar a resposta.
+// hist: [[data ou rótulo, 1RM estimado]]
+export function evolucaoForca(hist, hoje, semanas = 8) {
+  const l = (hist || []).map(([q, v]) => ({ k: /^\d{4}-\d\d-\d\d/.test(q) ? q.slice(0, 10) : '', v: Number(v) })).filter(x => x.v > 0), n = l.length;
+  if (n < 3) return { estado: 'poucos', n };
+  const datas = l.every(x => x.k), ini = chaveDia(somaDias(dia(hoje), -7 * semanas));
+  if (datas && l[n - 1].k < ini) return { estado: 'antigo', n };
+  const j = datas ? l.slice(Math.max(0, l.filter(x => x.k <= ini).length - 1)) : l, k = j.length >= 6 ? 3 : j.length >= 4 ? 2 : 1, melhor = x => Math.max(...x.map(y => y.v));
+  const de = melhor(j.slice(0, k)), para = melhor(j.slice(-k)), a = analisarForca(hist);
+  return { estado: a.estagnado ? 'parou' : para > de ? 'subiu' : para < de ? 'caiu' : 'igual', n, de, para, dif: para - de, pct: (para / de - 1) * 100, sem: a.semMelhora, semanas: datas ? Math.max(1, Math.round((dia(j[j.length - 1].k) - dia(j[0].k)) / 6048e5)) : 0 };
+}
+const ORDEM = ['subiu', 'parou', 'caiu', 'igual', 'poucos', 'antigo'];
+export const respostaForca = (hist, hoje) => Object.entries(hist || {}).map(([id, h]) => ({ id, ...evolucaoForca(h, hoje) })).sort((a, b) => ORDEM.indexOf(a.estado) - ORDEM.indexOf(b.estado) || (b.pct || 0) - (a.pct || 0));

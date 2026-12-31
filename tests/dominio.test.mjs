@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights, janela, compararSerie } from '../src/dominio.js';
+import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights, janela, compararSerie, evolucaoForca, respostaForca } from '../src/dominio.js';
 
 const est = (set, extra) => ({ sessaoId: 's1', exercicios: [{ ordem: 1, exId: 'a', exec: 'Boa', sets: [{ n: 1, kg: 20, reps: '', rir: '', ok: false, ...set }], ...extra }] });
 const serie = r => r.exercicios[0].sets[0];
@@ -70,4 +70,16 @@ test('comparação com a última vez', () => {
   assert.deepEqual(compararSerie({ kg: '38', reps: 4 }, { kg: 36, reps: 6 }), { kg: 2 });
   assert.deepEqual(compararSerie({ kg: '7,5', reps: 9 }, { kg: 7.5, reps: 10 }), { reps: -1 });
   assert.equal(compararSerie({ kg: 10, reps: 5 }, undefined), null);
+});
+
+test('estou mais forte: compara começo e fim do período', () => {
+  const h = v => v.map((x, i) => [`2026-0${1 + Math.floor(i / 4)}-${String(1 + (i % 4) * 7).padStart(2, '0')}`, x]);
+  assert.equal(evolucaoForca(h([40, 42]), '2026-01-09').estado, 'poucos');
+  const s = evolucaoForca(h([40, 41, 42, 43, 44, 45, 46, 44]), '2026-02-23'); // o último dia foi pior, a resposta continua
+  assert.equal(s.estado, 'subiu'); assert.equal(s.de, 42); assert.equal(s.para, 46); assert.equal(s.semanas, 7);
+  assert.equal(evolucaoForca(h([40, 50, 45, 45, 45]), '2026-02-02').estado, 'parou');
+  assert.equal(evolucaoForca(h([50, 48, 46]), '2026-01-16').estado, 'caiu');
+  assert.equal(evolucaoForca(h([40, 41, 42]), '2026-09-01').estado, 'antigo');
+  assert.equal(evolucaoForca([['s1', 40], ['s2', 41], ['s3', 42]], '2026-01-16').semanas, 0); // sem datas
+  assert.deepEqual(respostaForca({ a: h([50, 48, 46]), b: h([40, 41, 42]), c: [] }, '2026-01-16').map(x => x.id), ['b', 'a', 'c']);
 });
