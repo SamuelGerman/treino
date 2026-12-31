@@ -165,3 +165,12 @@ export function marcas(mn, mx, n = 3) {
   for (let i = Math.ceil(mn / passo - 1e-9); i * passo <= mx + passo * 1e-6; i++) r.push(Math.round(i * passo * 1e6) / 1e6);
   return r;
 }
+
+// Sessão de hoje contra a última vez de cada exercício: maior carga e, com ela igual, o total de reps nessa carga
+export function compararSessao(sets, anteriores) {
+  const topo = l => { const kg = Math.max(...l.map(s => num(s.kg))); return { kg, reps: l.filter(s => num(s.kg) === kg).reduce((a, s) => a + num(s.reps), 0) }; };
+  return [...new Set((sets || []).map(s => s.exId))].map(id => {
+    const l = sets.filter(s => s.exId === id), ant = (anteriores || []).filter(s => !s.leve && (s.sets || []).some(x => x.exId === id)).pop(), hoje = topo(l), antes = ant ? topo(ant.sets.filter(x => x.exId === id)) : null, d = compararSerie(hoje, antes);
+    return { id, nome: l[0].nome, hoje, antes, dif: d, estado: !d ? 'novo' : (d.kg || d.reps || 0) > 0 ? 'subiu' : (d.kg || d.reps || 0) < 0 ? 'caiu' : 'igual' };
+  });
+}

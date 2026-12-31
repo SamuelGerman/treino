@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights, janela, compararSerie, evolucaoForca, respostaForca, marcas } from '../src/dominio.js';
+import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights, janela, compararSerie, evolucaoForca, respostaForca, marcas, compararSessao } from '../src/dominio.js';
 
 const est = (set, extra) => ({ sessaoId: 's1', exercicios: [{ ordem: 1, exId: 'a', exec: 'Boa', sets: [{ n: 1, kg: 20, reps: '', rir: '', ok: false, ...set }], ...extra }] });
 const serie = r => r.exercicios[0].sets[0];
@@ -88,4 +88,13 @@ test('eixo com valores redondos', () => {
   assert.deepEqual(marcas(0, 4), [0, 2, 4]); assert.deepEqual(marcas(0, 12000), [0, 5000, 10000]);
   assert.deepEqual(marcas(38.4, 46.9), [40, 45]); assert.deepEqual(marcas(5.02, 5.58), [5.2, 5.4]);
   assert.ok(marcas(3, 3).length); // série constante
+});
+
+test('resumo compara cada exercício com a última vez, sem usar semana leve', () => {
+  const s = (exId, kg, ...reps) => reps.map(r => ({ exId, nome: exId, kg, reps: r })), ant = [{ sets: [...s('a', 36, 6, 5, 5), ...s('b', 60, 8, 8), ...s('c', 20, 10)] }, { leve: true, sets: s('a', 30, 6) }];
+  const r = compararSessao([...s('a', 38, 5, 4), ...s('b', 60, 9, 8), ...s('c', 20, 10), ...s('d', 10, 10)], ant);
+  assert.deepEqual(r.map(x => x.estado), ['subiu', 'subiu', 'igual', 'novo']);
+  assert.deepEqual(r[0].dif, { kg: 2 }); assert.deepEqual(r[1].dif, { reps: 1 });
+  assert.equal(compararSessao(s('a', 34, 9), ant)[0].estado, 'caiu');
+  assert.deepEqual(compararSessao([], ant), []);
 });

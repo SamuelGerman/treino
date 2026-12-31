@@ -2,7 +2,7 @@ import { S, ui, ls, api, salvar as salvarEstado, aplicar, setSync, enfileirar, a
 import { D, abrir, guardar, remover } from './dados.js';
 import { prefs, perfil, salvarPrefs, salvarPerfil, aplicarTema, un, paraKg, deKg } from './prefs.js';
 import { $, esc, toast, vibrar, confirmar, confete, sub } from './ui.js';
-import { num, fmt, plural, validarSerie, CONQUISTAS } from './dominio.js';
+import { num, fmt, plural, validarSerie, CONQUISTAS, compararSessao } from './dominio.js';
 import { comecar, parar, tick, ligarNotificacao } from './timer.js';
 import { digitar } from './rascunho.js';
 import { telaInicio, docaInicio, amanha } from './telas/inicio.js';
@@ -96,11 +96,14 @@ function resumo(s, p) {
   const dur = s.min || (s.inicio ? Math.max(1, Math.round((Date.now() - s.inicio) / 60000)) : 0), prs = Math.max(0, p.prsTotal - s.prs);
   if (S.cfg) guardar('sessoes', { id: s.sid, data: s.data || p.hoje, plano: s.plano, series: s.series, vol: s.vol, min: dur, sets: s.sets || [], obs: s.obs || '', ...(s.leve ? { leve: true } : {}) });
   const d = document.createElement('dialog'); d.className = 'modal resumo';
-  d.innerHTML = `<form method="dialog"><p class="olho">Sessão concluída</p><h2>${esc(s.plano)}</h2><p class="mut">${esc(p.mensagem)}</p>
+  const l = s.leve ? [] : compararSessao(s.sets, D.sessoes.filter(x => x.id !== s.sid)), com = l.filter(x => x.antes), sobe = com.filter(x => x.estado === 'subiu').length;
+  const dif = x => x.estado === 'novo' ? 'primeira vez' : x.estado === 'igual' ? 'igual' : `${x.estado === 'subiu' ? '+' : '−'}${x.dif.kg ? fmt(deKg(Math.abs(x.dif.kg))) + ' ' + un() : plural(Math.abs(x.dif.reps), 'rep', 'reps')}`;
+  d.innerHTML = `<form method="dialog"><h2>${s.leve ? 'Semana leve cumprida' : !com.length ? 'Treino registrado' : sobe ? `Você subiu em ${sobe} de ${plural(com.length, 'exercício', 'exercícios')}` : 'Treino feito, sem subir carga ou reps'}</h2><p class="mut">${esc(s.plano)}${com.length ? ', comparado com a última vez de cada exercício' : ''}</p>
+    ${l.length ? `<ul class="lista">${l.map(x => `<li><span>${esc(x.nome)}<br><small class="mut">${x.antes && x.dif.kg ? fmt(deKg(x.antes.kg)) + ' para ' : ''}${fmt(deKg(x.hoje.kg))} ${un()}</small></span><b class="${x.estado === 'subiu' ? 'bom' : ''}">${dif(x)}</b></li>`).join('')}</ul>` : ''}
     ${p.nivel > s.nivel ? `<p class="alvo">Você subiu para o nível ${p.nivel}: ${esc(p.titulo)}</p>` : ''}
     <div class="numeros"><div><b class="num">${s.series}</b><span>séries</span></div><div><b class="num">${fmt(s.vol / 1000)} t</b><span>volume</span></div><div><b class="num">+${Math.max(0, p.xp - s.xp)}</b><span>XP</span></div><div><b class="num">${dur || '–'}</b><span>minutos</span></div></div>
     ${prs ? `<p><b>${plural(prs, 'novo recorde', 'novos recordes')}</b>${s.prsNomes.length ? ': ' + esc(s.prsNomes.join(', ')) : ''}</p>` : ''}
-    <p>Sequência de ${plural(p.sequencia, 'dia', 'dias')}. Amanhã: ${esc(amanha(p))}.</p><button class="bt pri">Fechar</button></form>`;
+    <p>${esc(p.mensagem)}</p><p>Sequência de ${plural(p.sequencia, 'dia', 'dias')}. Amanhã: ${esc(amanha(p))}.</p><div class="pe"><button class="bt pri">Fechar</button></div></form>`;
   d.addEventListener('close', () => d.remove());
   document.body.append(d); d.showModal(); confete(prs ? 60 : 35, d); vibrar([100, 60, 100, 60, 300]);
 }
