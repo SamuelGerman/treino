@@ -34,7 +34,7 @@ export function telaAjustes() {
   <section class="card"><h3>Aparência</h3><div class="duas">${pf('tema', 'Tema', [['escuro', 'Escuro'], ['claro', 'Claro'], ['sistema', 'Do sistema']])}${pf('cor', 'Cor', [['amarelo', 'Amarelo'], ['limao', 'Limão'], ['azul', 'Azul'], ['laranja', 'Laranja']])}${pf('densidade', 'Densidade', [['normal', 'Confortável'], ['compacta', 'Compacta']])}${pf('unidade', 'Unidade de carga', [['kg', 'Quilos (kg)'], ['lb', 'Libras (lb)']])}</div>${c && prefs.unidade === 'lb' ? '<p class="mut">A planilha continua em kg. Textos de meta e última sessão, que vêm dela, aparecem em kg.</p>' : ''}</section>
   <section class="card"><h3>Timer, sons e lembretes</h3>${pf('descanso', 'Descanso', [['', 'O da ficha'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [120, '2 min'], [180, '3 min']])}${liga('descansoAuto', 'Começar ao registrar a série')}${liga('som', 'Sons')}${liga('voz', 'Voz no fim do descanso')}${liga('vibrar', 'Vibração')}${liga('notificar', 'Avisar também fora do app')}<p class="mut">O som sai junto com a sua música e segue o volume de mídia. Teste com a música tocando.</p><button class="bt" data-acao="testar-aviso">Testar aviso</button><button class="bt" data-acao="ir" data-aba="perfil" data-sub="lembretes">Lembretes de treino, suplementos e refeições</button></section>
   <section class="card"><h3>Dados</h3><p class="mut">${c ? 'Fotos, nutrição, recuperação, planos, notas, lembretes e mudanças da semana existem só neste aparelho. Faça backup de vez em quando.' : 'Tudo fica só neste aparelho. Sem backup, perder o celular ou limpar os dados do navegador apaga seus treinos. Guarde o arquivo fora dele.'}</p>
-    <button class="bt pri" data-acao="backup">Baixar backup</button><label class="bt" tabindex="0">Restaurar backup ou importar CSV<input type="file" id="importar" accept=".json,.csv" multiple class="so-leitor"></label>
+    <button class="bt pri" data-acao="backup">Guardar backup</button><button class="bt" data-acao="backup" data-modo="baixar">Baixar o arquivo neste aparelho</button><label class="bt" tabindex="0">Restaurar backup ou importar CSV<input type="file" id="importar" accept=".json,.txt,.csv" multiple class="so-leitor"></label>
     <p class="mut">Para trazer o histórico antigo, baixe em CSV as abas DB_SESSOES, DB_SERIES, DB_CARDIO, DB_MEDIDAS e PLANOS da planilha e importe aqui. Importar de novo não duplica.</p>
     ${seletor('csv-col', 'Exportar em CSV', Object.keys(CSV), '')}<button class="bt" data-acao="csv">Baixar CSV</button></section>
   ${guardada ? `<section class="card"><h3>Planilha antiga</h3><p class="mut">A conexão continua guardada. Se voltar, os treinos feitos só no aparelho não vão para a planilha, mas continuam aqui.</p><button class="bt" data-acao="voltar-planilha">Voltar a usar a planilha</button><button class="bt perigo" data-acao="esquecer-planilha">Esquecer a planilha</button></section>` : ''}
@@ -67,17 +67,23 @@ export async function importar(arqs) {
   for (const a of arqs) {
     try {
       const t = await a.text();
-      if (/\.json$/i.test(a.name)) n += await restaurar(JSON.parse(t));
+      if (/^\s*\{/.test(t)) n += await restaurar(JSON.parse(t));
       else { const r = daPlanilha(t); if (!Object.keys(r).length) throw new Error('colunas'); for (const [k, l] of Object.entries(r)) { n += l.length; if (k === 'agenda') { perfil.agenda = l; salvarPerfil(); continue; } D[k] = k === 'planos' ? unirFichas(D[k], l) : unir(k, D[k], l); if (!await gravar(k)) return; } }
     } catch { toast('Não reconheci o arquivo ' + a.name + '.', 5000); return; }
   }
   toast(plural(n, 'registro importado', 'registros importados'));
 }
 export const acoes = {
-  async backup() {
+  async backup(b) {
     const fotos = {}; for (const f of D.fotos) fotos[f.id] = await lerFoto(f.id);
-    baixar(`training-os-${chaveDia(new Date())}.json`, JSON.stringify({ app: 'training-os', versao: 1, dados: D, fotos, perfil, prefs }), 'application/json');
-    ls.set('backupEm', Date.now());
+    const nome = 'training-os-' + chaveDia(new Date()), txt = JSON.stringify({ app: 'training-os', versao: 1, dados: D, fotos, perfil, prefs });
+    // No celular, o menu de compartilhar leva o arquivo para o Drive ou o WhatsApp. O Chrome recusa .json ali, então vai como .txt.
+    const arq = new File([txt], nome + '.txt', { type: 'text/plain' });
+    if (b.dataset.modo !== 'baixar' && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [arq] })) {
+      try { await navigator.share({ files: [arq], title: nome }); ls.set('backupEm', Date.now()); toast('Backup enviado'); return; }
+      catch (e) { if (e.name === 'AbortError') { toast('Backup não enviado.'); return; } }
+    }
+    baixar(nome + '.json', txt, 'application/json'); ls.set('backupEm', Date.now()); toast('Backup baixado');
   },
   csv() {
     const n = document.querySelector('#csv-col').value, [k, cols] = CSV[n];
