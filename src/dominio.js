@@ -158,3 +158,10 @@ export function evolucaoForca(hist, hoje, semanas = 8) {
 }
 const ORDEM = ['subiu', 'parou', 'caiu', 'igual', 'poucos', 'antigo'];
 export const respostaForca = (hist, hoje) => Object.entries(hist || {}).map(([id, h]) => ({ id, ...evolucaoForca(h, hoje) })).sort((a, b) => ORDEM.indexOf(a.estado) - ORDEM.indexOf(b.estado) || (b.pct || 0) - (a.pct || 0));
+
+// Valores redondos para o eixo de um gráfico
+export function marcas(mn, mx, n = 3) {
+  const b = (mx - mn || 1) / n, p = 10 ** Math.floor(Math.log10(b)), passo = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= b * .999), r = [];
+  for (let i = Math.ceil(mn / passo - 1e-9); i * passo <= mx + passo * 1e-6; i++) r.push(Math.round(i * passo * 1e6) / 1e6);
+  return r;
+}

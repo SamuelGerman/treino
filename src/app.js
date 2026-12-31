@@ -124,7 +124,7 @@ function cancelarEdicao(s) { if (s.antes) Object.assign(s, s.antes); s.ok = true
 const ACOES = {
   ...acCardio, ...acCorpo, ...acSaude, ...acAjustes, ...acPlano, ...acCoach, ...acSemana, ...acPrograma, ...acLembretes,
   ir(b) { if (b.dataset.sub) sub[b.dataset.aba] = b.dataset.sub; ir(b.dataset.aba); },
-  'ver-forca'(b) { sub.evolucao = 'resumo'; filtro.ex = b.dataset.id; ir('evolucao'); atualizar(); const el = $(`[data-forca="${CSS.escape(b.dataset.id)}"]`); if (el) el.scrollIntoView({ block: 'center' }); },
+  'ver-forca'(b) { sub.evolucao = 'resumo'; abertos['forca-' + b.dataset.id] = abertos['forca-resto'] = true; ir('evolucao'); atualizar(); const el = $(`[data-forca="${CSS.escape(b.dataset.id)}"]`); if (el) el.scrollIntoView({ block: 'center' }); },
   sub(b) { sub[b.dataset.a] = b.dataset.v; scrollTo(0, 0); if (b.dataset.a === 'evolucao') atualizar(); },
   async atualizar() { toast(await atualizar() ? 'Atualizado' : 'Não consegui sincronizar agora.'); render(); },
   async carregar(b) {
@@ -287,8 +287,7 @@ async function mudarPref(t) {
 }
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset, id = t.id, texto = t.tagName !== 'SELECT' && !['checkbox', 'file', 'date'].includes(t.type);
-  if (id === 'f-ex') filtro.ex = t.value;
-  else if (id === 'f-tipo') filtro.tipo = t.value;
+  if (id === 'f-tipo') filtro.tipo = t.value;
   else if (id === 'f-rel') filtro.rel = t.value;
   else if (id === 'bib-grupo') bib.grupo = t.value;
   else if (id === 'pl-add') { if (t.value) adicionarEx(t.value); }

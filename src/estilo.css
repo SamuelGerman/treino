@@ -105,9 +105,11 @@ i.forca{--c:var(--forca)}i.cardio{--c:var(--cardio)}
 .ins{display:grid;gap:12px}.ins li{display:flex;gap:10px;font-size:15px}.ins .bom .ic{color:var(--ok)}.ins .atencao .ic{color:var(--warn)}.ins .neutro .ic{color:var(--mut)}.ins .bom{color:var(--tx)}
 .lista li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:6px 0;border-bottom:1px solid var(--borda)}.lista li:last-child{border:0}.lista li:has(>.linha-bt){padding:0}
 .destaque{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:14px 0 6px}.destaque b{font-size:30px}
-.graf{position:relative}.graf svg{display:block;width:100%;height:auto;touch-action:pan-y}.graf text{fill:var(--mut);font-size:11px}
+.graf{position:relative}.graf svg{display:block;width:100%;height:auto;touch-action:pan-y}.graf text{fill:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}.graf .g-valor{fill:var(--tx);font-weight:700;font-size:13px}.graf.cardio{--forca:var(--cardio)}
+.respostas .mais{margin:0}.respostas summary{gap:12px;color:var(--tx)}.respostas summary>span:first-child{flex:1}.respostas summary b,.respostas summary .mut{flex:none;font-variant-numeric:tabular-nums}.mais summary::after{flex:none;width:16px;text-align:right}.respostas .graf{margin-top:6px}.respostas>.mais:last-child{border-bottom:1px solid var(--borda)}
+.faixa{position:relative;height:10px;border-radius:5px;background:var(--bg);overflow:hidden}.faixa u,.faixa i{position:absolute;inset:0 auto 0 0}.faixa u{background:var(--alto)}.faixa i{top:3px;bottom:3px;border-radius:0 2px 2px 0;background:var(--forca)}
 .g-grade{stroke:var(--borda)}.g-linha{fill:none;stroke:var(--forca);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.g-ponto{fill:var(--forca);stroke:var(--card);stroke-width:2}.g-barra{fill:var(--forca)}
-.g-meta{stroke:var(--mut);stroke-dasharray:4 4}.g-mira{stroke:var(--tx);opacity:.6}
+.g-meta{stroke:var(--tx);stroke-width:1.5;stroke-dasharray:6 4}.g-mira{stroke:var(--tx);opacity:.6}
 .dica{position:absolute;top:-8px;transform:translateX(-50%);background:var(--alto);border-radius:8px;padding:4px 10px;font-size:13px;pointer-events:none;width:max-content;max-width:180px;text-align:center}
 .tabela{font-size:14px;color:var(--mut)}.tabela summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.tabela table{width:100%;border-collapse:collapse}.tabela td,.tabela th{text-align:left;padding:4px 0;font-variant-numeric:tabular-nums}
 .mes{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.mes b::first-letter{text-transform:uppercase}

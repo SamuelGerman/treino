@@ -10,7 +10,7 @@ import { telaPrograma } from './programa.js';
 import { formTroca, faixaTroca } from './troca.js';
 import { entreSeries, previsto } from '../coach.js';
 import { agendaEm, hojeK, sugestao, faixaHoje, incrDe, alvoSeries, pronto, semanaLeve, subDe, todas, feitasHoje, ultima } from '../plano.js';
-import { num, fmt, mmss, analisarForca, janela, compararSerie, plural } from '../dominio.js';
+import { num, fmt, mmss, analisarForca, janela, compararSerie, plural, dia } from '../dominio.js';
 
 // Exercício e série em foco; null = próximo pendente. ult: última série registrada nesta tela { o, n, t }
 export const foco = { ord: null, n: null, ult: null };
@@ -41,7 +41,8 @@ function coachHtml(ex) {
 
 export const rotuloHist = (q, i) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(q); return m ? m[3] + '/' + m[2] : 'Sessão ' + (i + 1); };
 export function graficoForca(h, nome) {
-  return grafico({ tipo: 'linha', unidade: un() + ' (1RM est.)', nome: '1RM estimado de ' + nome, pontos: h.map((x, i) => ({ r: rotuloHist(x[0], i), v: deKg(Number(x[1])) })) });
+  const datas = h.every(x => /^\d{4}-\d\d-\d\d/.test(x[0]));
+  return grafico({ tipo: 'linha', unidade: un(), nome: '1RM estimado de ' + nome, pontos: h.map((x, i) => ({ r: rotuloHist(x[0], i), v: Math.round(deKg(Number(x[1])) * 10) / 10, t: datas ? dia(x[0].slice(0, 10)).getTime() : NaN })) });
 }
 export function minutos() {
   const c = cron(), ini = c.inicio || S.estado.inicio, fim = c.desde || Date.now();

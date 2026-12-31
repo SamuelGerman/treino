@@ -56,10 +56,10 @@ function telaCorrida() {
   const tempo = m => isNaN(m) ? '–' : mmss(m * 60);
   return `<section class="card"><h3>Rumo aos ${meta} km sem parar</h3><div class="destaque"><b class="num">${fmt(c.maior)} km</b><span class="mut">maior distância contínua</span></div>${barra(c.maior, meta, 'Distância contínua')}
     <p class="alvo">${icone('sobe')}<span>${c.maior >= meta ? `Meta de ${meta} km alcançada.` : `Próximo passo: ${fmt(c.proxima)} km em ritmo de conversa.`}</span></p><p class="mut">O próximo passo cresce no máximo 10%. Aumente a distância antes da velocidade.</p></section>
-  ${c.cont.length > 1 ? `<section class="card"><h3>Distância contínua</h3>${grafico({ tipo: 'linha', unidade: 'km', nome: 'Distância contínua', meta: 0, pontos: c.cont.map(x => ({ r: curto(x.data), v: x.continua })) })}</section>` : ''}
+  ${c.cont.length > 1 ? `<section class="card"><h3>Distância contínua</h3>${grafico({ cor: 'cardio', tipo: 'linha', unidade: 'km', nome: 'Distância contínua', meta: 0, pontos: c.cont.map(x => ({ r: curto(x.data), v: x.continua })) })}</section>` : ''}
   ${c.lista.length ? `${numeros([[tempo(c.m5), 'melhor ritmo médio em 5 km'], [tempo(c.m10), 'melhor ritmo médio em 10 km']])}
-  <section class="card"><h3>Quilômetros por semana</h3>${grafico({ tipo: 'barra', unidade: 'km', nome: 'Quilômetros por semana', pontos: ks.slice(-12).map(k => ({ r: curto(k), v: Math.round((sem[k] || 0) * 10) / 10 })) })}</section>` : `<section class="card">${vazio('pulso', 'Nenhuma corrida registrada', 'Registre a distância e o maior trecho sem parar.')}</section>`}
-  ${c.lista.length > 1 ? `<section class="card"><h3>Ritmo médio</h3>${grafico({ tipo: 'linha', unidade: 'min/km', nome: 'Ritmo médio (menor é mais rápido)', pontos: c.lista.map(x => ({ r: curto(x.data), v: Math.round(x.duracao / x.distancia * 100) / 100 })) })}<p class="mut">Menor é mais rápido.</p></section>` : ''}`;
+  <section class="card"><h3>Quilômetros por semana</h3>${grafico({ cor: 'cardio', tipo: 'barra', unidade: 'km', nome: 'Quilômetros por semana', pontos: ks.slice(-12).map(k => ({ r: curto(k), v: Math.round((sem[k] || 0) * 10) / 10 })) })}</section>` : `<section class="card">${vazio('pulso', 'Nenhuma corrida registrada', 'Registre a distância e o maior trecho sem parar.')}</section>`}
+  ${c.lista.length > 1 ? `<section class="card"><h3>Ritmo médio</h3>${grafico({ cor: 'cardio', tipo: 'linha', unidade: 'min/km', nome: 'Ritmo médio (menor é mais rápido)', pontos: c.lista.map(x => ({ r: curto(x.data), v: Math.round(x.duracao / x.distancia * 100) / 100 })) })}<p class="mut">Menor é mais rápido.</p></section>` : ''}`;
 }
 function historico() {
   const l = D.cardio.slice().reverse().slice(0, 40);

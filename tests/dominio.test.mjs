@@ -1,7 +1,7 @@
 // node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights, janela, compararSerie, evolucaoForca, respostaForca } from '../src/dominio.js';
+import { num, mesclarEstado, validarSerie, analisarForca, porSemana, insights, janela, compararSerie, evolucaoForca, respostaForca, marcas } from '../src/dominio.js';
 
 const est = (set, extra) => ({ sessaoId: 's1', exercicios: [{ ordem: 1, exId: 'a', exec: 'Boa', sets: [{ n: 1, kg: 20, reps: '', rir: '', ok: false, ...set }], ...extra }] });
 const serie = r => r.exercicios[0].sets[0];
@@ -82,4 +82,10 @@ test('estou mais forte: compara começo e fim do período', () => {
   assert.equal(evolucaoForca(h([40, 41, 42]), '2026-09-01').estado, 'antigo');
   assert.equal(evolucaoForca([['s1', 40], ['s2', 41], ['s3', 42]], '2026-01-16').semanas, 0); // sem datas
   assert.deepEqual(respostaForca({ a: h([50, 48, 46]), b: h([40, 41, 42]), c: [] }, '2026-01-16').map(x => x.id), ['b', 'a', 'c']);
+});
+
+test('eixo com valores redondos', () => {
+  assert.deepEqual(marcas(0, 4), [0, 2, 4]); assert.deepEqual(marcas(0, 12000), [0, 5000, 10000]);
+  assert.deepEqual(marcas(38.4, 46.9), [40, 45]); assert.deepEqual(marcas(5.02, 5.58), [5.2, 5.4]);
+  assert.ok(marcas(3, 3).length); // série constante
 });
